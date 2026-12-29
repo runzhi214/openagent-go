@@ -26,14 +26,27 @@ cd "$REPO_ROOT"
 echo "==> Building Go binary: $NAME (version $VERSION, embedded skills)"
 # Built-in skills (skills/builtin/*) are bundled via //go:embed — no tag needed.
 # -s -w: strip symbol table and DWARF debug info for a smaller binary.
+# -trimpath -buildvcs=false: remove machine-specific paths for reproducible builds.
+# -buildmode=pie on Linux: position-independent executable for ASLR hardening.
+GO_BUILD_FLAGS=(-trimpath -buildvcs=false)
+if [ "$(go env GOOS)" = "linux" ]; then
+    GO_BUILD_FLAGS+=(-buildmode=pie)
+fi
 go build \
+         "${GO_BUILD_FLAGS[@]}" \
          -ldflags "-s -w \
                    -X github.com/yusheng-g/openagent-go/version.Name=$NAME \
                    -X github.com/yusheng-g/openagent-go/version.Version=$VERSION" \
          -o "$NAME" ./cmd/cli/
 
+(
+    cd "$REPO_ROOT"
+    sha256sum "$NAME" > "$NAME.sha256"
+)
+
 echo ""
 echo "Built:"
 echo "  $NAME    (serve/run/keyring + tui subcommand)"
+echo "  $NAME.sha256"
 echo ""
 echo "Run:  $NAME tui"
