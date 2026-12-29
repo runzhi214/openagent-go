@@ -375,6 +375,9 @@ func validatePptxPackage(path string) error {
 		return fmt.Errorf("not a valid ZIP/PPTX package: %w", err)
 	}
 	defer reader.Close()
+	if len(reader.File) == 0 {
+		return fmt.Errorf("invalid PPTX package: empty archive")
+	}
 	required := map[string]bool{
 		"[Content_Types].xml":  false,
 		"ppt/presentation.xml": false,

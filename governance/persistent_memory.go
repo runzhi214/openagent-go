@@ -37,6 +37,7 @@ func loadApprovals(info *session.SessionInfo) map[string]Decision {
 			return approvals
 		}
 		return approvals
+	default:
 	}
 	return approvals
 }

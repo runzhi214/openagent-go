@@ -862,6 +862,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case agentMessageMsg, agentThoughtMsg, userMessageMsg, toolCallMsg, planMsg:
 			m.replayBuf = append(m.replayBuf, msg)
 			return m, nil
+		default:
 		}
 	}
 	switch msg := msg.(type) {

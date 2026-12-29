@@ -122,6 +122,7 @@ func extractRichTextShapeText(rt *ppt.RichTextShape) string {
 			case *ppt.BreakElement:
 				lines = append(lines, line.String())
 				line.Reset()
+			default:
 			}
 		}
 		lines = append(lines, line.String())

@@ -157,6 +157,7 @@ func toolOutputText(raw any) string {
 				}
 			}
 		}
+	default:
 	}
 	return ""
 }

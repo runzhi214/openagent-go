@@ -1373,6 +1373,7 @@ func (s *AgentServer) loadTotalTokens(ctx context.Context, sessionID string) int
 		return v
 	case float64:
 		return int(v)
+	default:
 	}
 	return 0
 }

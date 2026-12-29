@@ -208,6 +208,7 @@ func GetSetting(key string) (string, error) {
 		val = StripSentinel(v)
 	case map[string]any, []any:
 		stripSentinelInTree(val)
+	default:
 	}
 	b, err := json.MarshalIndent(val, "", "  ")
 	if err != nil {
@@ -264,6 +265,7 @@ func stripSentinelInTree(v any) {
 				stripSentinelInTree(child)
 			}
 		}
+	default:
 	}
 }
 

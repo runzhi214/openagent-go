@@ -123,6 +123,7 @@ func detailAttrs(detail map[string]any) []attribute.KeyValue {
 			attrs = append(attrs, attribute.Float64(key, val))
 		case bool:
 			attrs = append(attrs, attribute.Bool(key, val))
+		default:
 		}
 	}
 	return attrs

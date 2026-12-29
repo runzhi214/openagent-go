@@ -84,6 +84,7 @@ func ParseShell(command string) (cmds []string, files []ShellAccess, err error) 
 				if found {
 					incomplete = true
 				}
+			default:
 			}
 		}
 	}
