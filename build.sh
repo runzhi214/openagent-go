@@ -42,11 +42,18 @@ go build \
 (
     cd "$REPO_ROOT"
     sha256sum "$NAME" > "$NAME.sha256"
+    go run ./scripts/sbomgen/main.go \
+        -name "$NAME" -version "$VERSION" -binary "$NAME" \
+        -out "$NAME.sbom.json"
+    sha256sum "$NAME.sbom.json" > "$NAME.sbom.json.sha256"
 )
 
 echo ""
 echo "Built:"
 echo "  $NAME    (serve/run/keyring + tui subcommand)"
 echo "  $NAME.sha256"
+echo "  $NAME.sbom.json"
+echo "  $NAME.sbom.json.sha256"
 echo ""
 echo "Run:  $NAME tui"
+echo "Sign (optional, requires cosign): scripts/sign-release.sh $NAME $NAME.sbom.json"
