@@ -407,7 +407,7 @@ func Path() string {
 	}
 	defaultPath := filepath.Join(home, version.ConfigDirName(), "settings.json")
 	if p := os.Getenv("OPENAGENT_CLI_CONFIG"); p != "" {
-		info, err := os.Stat(p)
+		info, err := os.Stat(p) // #nosec G703 -- OPENAGENT_CLI_CONFIG is an operator-controlled env var.
 		if info != nil && info.IsDir() {
 			fmt.Fprintf(os.Stderr, "OPENAGENT_CLI_CONFIG is a dir(%v), use: %s\n", p, defaultPath)
 		}

@@ -612,7 +612,7 @@ Return JSON:
 		// hits the plugin cache instead of resolving a new latest version.
 		lockPath := filepath.Join(p.workDir, "terraform.lock.hcl")
 		if lock, err := os.ReadFile(lockPath); err == nil {
-			_ = os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), lock, 0o600)
+			_ = os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), lock, 0o600) // #nosec G703 -- dir is a validated deployment directory.
 		}
 
 		// terraform init + plan.

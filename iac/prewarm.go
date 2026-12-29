@@ -45,7 +45,7 @@ func PrewarmProviderCache(ctx context.Context, cfg Config, providerSource, lockP
 	// Idempotent re-prewarm: reuse the pinned lock so init hits the cache
 	// instead of resolving a (possibly newer) latest version.
 	if lock, err := os.ReadFile(lockPath); err == nil {
-		if err := os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), lock, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), lock, 0o600); err != nil { // #nosec G703 -- dir is MkdirTemp, lockPath is configured lock path.
 			return fmt.Errorf("prewarm: copy lock: %w", err)
 		}
 	}
@@ -67,7 +67,7 @@ func PrewarmProviderCache(ctx context.Context, cfg Config, providerSource, lockP
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
 		return fmt.Errorf("prewarm: mkdir lock dir: %w", err)
 	}
-	if err := os.WriteFile(lockPath, lock, 0o600); err != nil {
+	if err := os.WriteFile(lockPath, lock, 0o600); err != nil { // #nosec G703 -- lockPath is a configured path under the install dir.
 		return fmt.Errorf("prewarm: write lock: %w", err)
 	}
 	return nil

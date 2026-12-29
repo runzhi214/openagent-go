@@ -111,7 +111,7 @@ func cftExecutableRelPath() string {
 func resolveChromePath(ctx context.Context) (string, error) {
 	// 1. Operator override.
 	if p := strings.TrimSpace(os.Getenv("CHROME_PATH")); p != "" {
-		if _, err := os.Stat(p); err == nil {
+		if _, err := os.Stat(p); err == nil { // #nosec G703 -- CHROME_PATH is an operator-controlled override.
 			return p, nil
 		}
 	}
@@ -175,7 +175,7 @@ func findSystemChrome() string {
 		if c == "" {
 			continue
 		}
-		if info, err := os.Stat(c); err == nil && !info.IsDir() {
+		if info, err := os.Stat(c); err == nil && !info.IsDir() { // #nosec G703 -- c is from a fixed system path list.
 			return c
 		}
 	}

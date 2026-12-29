@@ -422,7 +422,7 @@ func writeFilePreservingMode(path string, content []byte) error {
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode()
 	}
-	return os.WriteFile(path, content, mode)
+	return os.WriteFile(path, content, mode) // #nosec G703 -- path originates from workspace tool path policy; accepted by deployment model.
 }
 
 // ReadFileParams are the arguments to read.

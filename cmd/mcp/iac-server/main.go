@@ -118,11 +118,11 @@ func main() {
 	// Create the home directory BEFORE opening the log file — O_CREATE does
 	// not create parent directories, and a fresh machine has no ~/.<version.Name>
 	// tree yet (this used to crash first-run with ENOENT).
-	if err := os.MkdirAll(iacHome, 0o700); err != nil {
+	if err := os.MkdirAll(iacHome, 0o700); err != nil { // #nosec G703 -- IAC_HOME is an operator-controlled env var.
 		fatal(fmt.Errorf("create iac home: %w", err))
 	}
 	logPath := filepath.Join(iacHome, "iac-server.log")
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600) // #nosec G703 -- path is under IAC_HOME.
 	if err != nil {
 		fatal(fmt.Errorf("open log file: %w", err))
 	}
@@ -167,7 +167,7 @@ func main() {
 	// ── Deployments ──
 	// Each cloud gets its own subtree: $IAC_HOME/<cloud>/d-NNN/.
 	deploymentsDir := filepath.Join(cloudHome, "deployments")
-	if err := os.MkdirAll(deploymentsDir, 0o700); err != nil {
+	if err := os.MkdirAll(deploymentsDir, 0o700); err != nil { // #nosec G703 -- deploymentsDir is under IAC_HOME.
 		fatal(fmt.Errorf("create deployments dir: %w", err))
 	}
 	slog.Info("deployments directory", "path", deploymentsDir)
@@ -215,7 +215,7 @@ func main() {
 	// every deployment (TF_PLUGIN_CACHE_DIR), instead of re-downloading
 	// into each workspace.
 	pluginCacheDir := filepath.Join(iacHome, "plugins")
-	if err := os.MkdirAll(pluginCacheDir, 0o700); err != nil {
+	if err := os.MkdirAll(pluginCacheDir, 0o700); err != nil { // #nosec G703 -- pluginCacheDir is under IAC_HOME.
 		fatal(fmt.Errorf("create plugin cache dir: %w", err))
 	}
 	slog.Info("terraform plugin cache", "path", pluginCacheDir)
