@@ -539,8 +539,7 @@ Full examples: `examples/plugin/`. Rust SDK: `plugin/pdk/rust/`.
 | `examples/skill/` | On-demand skill loading |
 | `examples/acp/` | ACP agent protocol (server + client) |
 | `examples/artifact/` | Result policy — large tool results spill to disk |
-| `examples/browser-agent/` | Browser agent via Playwright MCP |
-| `examples/mcp-client/` | MCP client demo (IaC pipeline) |
+| `examples/mcp-elicitation/` | MCP elicitation demo server |
 | `site/` | Next.js + React frontend control panel (channel status, settings, QR rendering) |
 | `cmd/cli/` | Full-featured CLI with WASM plugin runtime |
 | `cmd/cli/tui/` | TUI chat client (bubbletea v2, streaming, human-in-the-loop approval) |

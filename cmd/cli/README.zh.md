@@ -92,12 +92,9 @@ ACP（Agent 通信协议）模式：
 cd cmd/cli
 cargo build --release --target wasm32-unknown-unknown -p openagent-pdk
 
-# 构建插件
-rustc --target wasm32-unknown-unknown -C opt-level=z --edition 2021 \
-  --crate-type cdylib -C link-arg=--no-entry \
-  -L target/wasm32-unknown-unknown/release \
-  --extern openagent_pdk \
-  -o build/plugins/my-plugin.wasm examples/plugin/my-plugin.rs
+# 构建插件（以 extended-settings 为例）
+cargo build --release --target wasm32-unknown-unknown \
+  --manifest-path examples/plugin/extended-settings/Cargo.toml
 ```
 
 ### 示例：设置注入插件

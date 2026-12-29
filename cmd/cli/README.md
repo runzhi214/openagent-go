@@ -92,12 +92,9 @@ Plugins are built in Rust with the `openagent-pdk` crate:
 cd cmd/cli
 cargo build --release --target wasm32-unknown-unknown -p openagent-pdk
 
-# Build a plugin
-rustc --target wasm32-unknown-unknown -C opt-level=z --edition 2021 \
-  --crate-type cdylib -C link-arg=--no-entry \
-  -L target/wasm32-unknown-unknown/release \
-  --extern openagent_pdk \
-  -o build/plugins/my-plugin.wasm examples/plugin/my-plugin.rs
+# Build a plugin (for example extended-settings)
+cargo build --release --target wasm32-unknown-unknown \
+  --manifest-path examples/plugin/extended-settings/Cargo.toml
 ```
 
 ### Example: Settings Plugin

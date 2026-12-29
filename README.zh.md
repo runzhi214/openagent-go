@@ -535,8 +535,7 @@ openagent_pdk::export!(EnvSyncPlugin);
 | `examples/skill/` | 按需加载技能 |
 | `examples/acp/` | ACP agent 协议（server + client） |
 | `examples/artifact/` | 结果策略 — 大型工具结果落盘 |
-| `examples/browser-agent/` | 基于 Playwright MCP 的浏览器 agent |
-| `examples/mcp-client/` | MCP 客户端示例（IaC 流水线） |
+| `examples/mcp-elicitation/` | MCP elicitation 演示服务端 |
 | `site/` | Next.js + React 前端控制面板（频道状态、设置、二维码渲染） |
 | `cmd/cli/` | 完整 CLI，含 WASM 插件运行时 |
 | `cmd/cli/tui/` | TUI 聊天客户端（bubbletea v2，流式输出，人工审批） |
