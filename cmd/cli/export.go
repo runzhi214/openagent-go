@@ -131,7 +131,7 @@ func runExport(ctx context.Context, format exportFormat, outputDir string, quiet
 
 	dirName := exportDirPrefix + time.Now().Format(timestampFormat)
 	exportDir := filepath.Join(outputDir, dirName)
-	if err := os.MkdirAll(exportDir, 0755); err != nil {
+	if err := os.MkdirAll(exportDir, 0o700); err != nil {
 		return fmt.Errorf("create export dir: %w", err)
 	}
 
@@ -196,7 +196,7 @@ func exportSession(ctx context.Context, ms *sessionsqlite.MessageStore, dir stri
 	filename := buildFilename(info, ext)
 	path := filepath.Join(dir, filename)
 
-	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		return fmt.Errorf("write file: %w", err)
 	}
 

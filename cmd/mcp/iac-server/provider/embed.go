@@ -25,7 +25,7 @@ func ExtractSkills(fsys fs.FS, dst string) error {
 			return err
 		}
 		if d.IsDir() {
-			return os.MkdirAll(filepath.Join(dst, path), 0755)
+			return os.MkdirAll(filepath.Join(dst, path), 0o700)
 		}
 
 		target := filepath.Join(dst, path)
@@ -36,7 +36,7 @@ func ExtractSkills(fsys fs.FS, dst string) error {
 		}
 		defer func() { _ = srcFile.Close() }()
 
-		dstFile, err := os.Create(target)
+		dstFile, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 		if err != nil {
 			return err
 		}

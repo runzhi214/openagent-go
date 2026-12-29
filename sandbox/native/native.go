@@ -65,7 +65,7 @@ func NewWithPolicy(workDir string, p Policy) (*Sandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("native sandbox: %w", err)
 	}
-	if err := os.MkdirAll(abs, 0755); err != nil {
+	if err := os.MkdirAll(abs, 0o700); err != nil {
 		return nil, fmt.Errorf("native sandbox: create workspace: %w", err)
 	}
 	return &Sandbox{workDir: abs, policy: p}, nil

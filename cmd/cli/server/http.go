@@ -227,6 +227,10 @@ func RunREST(ctx context.Context, cfg *config.Config) error {
 	})
 
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
+	if cfg.Server.Host != "127.0.0.1" && cfg.Server.Host != "localhost" && cfg.Server.Host != "::1" {
+		slog.Warn("REST server is listening on a non-loopback address without authentication",
+			"host", cfg.Server.Host, "port", cfg.Server.Port)
+	}
 	// ReadHeaderTimeout guards the slow-header DoS (a client that never
 	// finishes sending headers holds a connection); body reads are
 	// bounded per-handler (see the cli:http dispatcher). SSE endpoints

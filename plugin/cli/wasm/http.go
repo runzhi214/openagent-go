@@ -250,7 +250,11 @@ func (d *httpDispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotFound, "plugin not found")
 		return
 	}
-	m := v.(*httpModule)
+	m, ok := v.(*httpModule)
+	if !ok {
+		writeJSONError(w, http.StatusInternalServerError, "plugin module type mismatch")
+		return
+	}
 
 	var params map[string]string
 	matched := false
@@ -337,6 +341,7 @@ func (d *httpDispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if w.Header().Get("Content-Type") == "" {
 		w.Header().Set("Content-Type", "application/json")
 	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	for k, v := range resp.Headers {
 		w.Header().Set(k, v)
 	}
@@ -349,6 +354,7 @@ func (d *httpDispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // the {"error": ...} body as JSON).
 func writeJSONError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	w.Write([]byte(`{"error":` + strconv.Quote(msg) + `}`))
 }

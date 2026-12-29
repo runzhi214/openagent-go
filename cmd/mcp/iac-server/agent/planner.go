@@ -602,7 +602,7 @@ Return JSON:
 			if strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
 				return "", fmt.Errorf("generate_terraform_plan: invalid filename %q", name)
 			}
-			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0644); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 				return "", fmt.Errorf("generate_terraform_plan: write %s: %w", name, err)
 			}
 		}
@@ -612,7 +612,7 @@ Return JSON:
 		// hits the plugin cache instead of resolving a new latest version.
 		lockPath := filepath.Join(p.workDir, "terraform.lock.hcl")
 		if lock, err := os.ReadFile(lockPath); err == nil {
-			_ = os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), lock, 0644)
+			_ = os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), lock, 0o600)
 		}
 
 		// terraform init + plan.
@@ -1237,7 +1237,7 @@ func deploymentID(deploymentsDir string) (string, string, error) {
 	for n := maxNum + 1; n < maxNum+1000; n++ {
 		id := fmt.Sprintf("d-%03d", n)
 		dir := filepath.Join(deploymentsDir, id)
-		if err := os.Mkdir(dir, 0755); err != nil {
+		if err := os.Mkdir(dir, 0o700); err != nil {
 			if os.IsExist(err) {
 				continue
 			}

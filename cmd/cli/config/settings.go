@@ -56,7 +56,7 @@ func UpdateSettings(fn func(raw map[string]json.RawMessage) error) error {
 	if err != nil {
 		return fmt.Errorf("settings denormalize: %w", err)
 	}
-	if err := os.MkdirAll(Dir(), 0o755); err != nil {
+	if err := os.MkdirAll(Dir(), 0o700); err != nil {
 		return fmt.Errorf("settings dir: %w", err)
 	}
 	tmp, err := os.CreateTemp(Dir(), "settings-*.tmp")

@@ -126,8 +126,10 @@ func filterChildTools(snapshot []openagent.Tool, subAgentNames, exclude map[stri
 		if subAgentNames[n] || exclude[n] {
 			continue
 		}
-		if allow != nil && !allow[n] {
-			continue
+		if allow != nil {
+			if _, ok := allow[n]; !ok {
+				continue
+			}
 		}
 		out = append(out, t)
 	}

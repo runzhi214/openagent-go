@@ -83,7 +83,7 @@ func wecomQRPath() (urlPath, imgPath, expiresAtPath string) {
 
 func saveWecomQR(url string, expireIn int) error {
 	urlPath, imgPath, expiresAtPath := wecomQRPath()
-	if err := os.MkdirAll(filepath.Dir(urlPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(urlPath), 0o700); err != nil {
 		return err
 	}
 	png, err := qrcode.Encode(url, qrcode.Medium, 256)

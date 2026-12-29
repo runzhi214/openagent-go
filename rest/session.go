@@ -352,6 +352,9 @@ func (sm *sessionManager[E]) del(w http.ResponseWriter, r *http.Request) {
 // ── Idle eviction ──
 
 func (sm *sessionManager[E]) StartJanitor(ctx context.Context, interval, maxIdle time.Duration) {
+	if interval <= 0 {
+		return
+	}
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()

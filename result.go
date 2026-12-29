@@ -196,7 +196,7 @@ func (p *DefaultResultPolicy) Apply(ctx context.Context, session Session, result
 	}
 
 	dir := filepath.Join(ArtifactRoot(), "sess-"+SanitizeName(session.ID))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		// Truncation failed: log instead of silently flooding the model
 		// with the raw oversized output.
 		slog.Warn("artifact dir create failed; oversized result passed through", "session", session.ID, "error", err)
@@ -209,7 +209,7 @@ func (p *DefaultResultPolicy) Apply(ctx context.Context, session Session, result
 	// an unwrapped megabyte line would make the artifact unreadable and
 	// the model could never inspect what it was told to read.
 	raw = wrapLongLines(raw, maxArtifactLine)
-	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		slog.Warn("artifact write failed; oversized result passed through", "session", session.ID, "error", err)
 		return result
 	}

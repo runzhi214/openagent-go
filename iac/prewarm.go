@@ -38,14 +38,14 @@ func PrewarmProviderCache(ctx context.Context, cfg Config, providerSource, lockP
   }
 }
 `, providerName(providerSource), providerSource)
-	if err := os.WriteFile(filepath.Join(dir, "providers.tf"), []byte(providersTF), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "providers.tf"), []byte(providersTF), 0o600); err != nil {
 		return fmt.Errorf("prewarm: write providers.tf: %w", err)
 	}
 
 	// Idempotent re-prewarm: reuse the pinned lock so init hits the cache
 	// instead of resolving a (possibly newer) latest version.
 	if lock, err := os.ReadFile(lockPath); err == nil {
-		if err := os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), lock, 0644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), lock, 0o600); err != nil {
 			return fmt.Errorf("prewarm: copy lock: %w", err)
 		}
 	}
@@ -64,10 +64,10 @@ func PrewarmProviderCache(ctx context.Context, cfg Config, providerSource, lockP
 	if err != nil {
 		return fmt.Errorf("prewarm: read generated lock: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(lockPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
 		return fmt.Errorf("prewarm: mkdir lock dir: %w", err)
 	}
-	if err := os.WriteFile(lockPath, lock, 0644); err != nil {
+	if err := os.WriteFile(lockPath, lock, 0o600); err != nil {
 		return fmt.Errorf("prewarm: write lock: %w", err)
 	}
 	return nil

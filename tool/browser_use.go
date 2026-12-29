@@ -100,7 +100,7 @@ func (s *browserUseSession) ensureLocked() error {
 		s.closeLocked()
 	}
 
-	if err := os.MkdirAll(s.userDataDir, 0o755); err != nil {
+	if err := os.MkdirAll(s.userDataDir, 0o700); err != nil {
 		return fmt.Errorf("create browser profile dir %s: %w", s.userDataDir, err)
 	}
 
@@ -639,11 +639,17 @@ func (t *browserUseOpenTool) Execute(ctx context.Context, args json.RawMessage) 
 	if err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_use_open: %w", err), false, "")
 	}
-	if _, err := utils.ValidateRequestURL(p.URL); err != nil {
+	if err := validateBrowserURL(p.URL); err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_use_open: %w", err), false, "")
 	}
-	if err := globalBrowserUseMgr.run(chromedp.Navigate(p.URL), chromedp.WaitReady("body", chromedp.ByQuery)); err != nil {
+	var finalURL string
+	if err := globalBrowserUseMgr.run(chromedp.Navigate(p.URL), chromedp.WaitReady("body", chromedp.ByQuery), chromedp.Location(&finalURL)); err != nil {
 		return browserUseErrorWithState("browser_use_open", fmt.Sprintf("navigate failed for %s: %s", utils.ScrubURL(p.URL), err.Error()))
+	}
+	if finalURL != "" && finalURL != p.URL {
+		if err := validateBrowserURL(finalURL); err != nil {
+			return browserUseErrorWithState("browser_use_open", fmt.Sprintf("redirect target rejected: %s", err.Error()))
+		}
 	}
 	snap, err := browserUseSnapshot()
 	if err != nil {

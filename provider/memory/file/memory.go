@@ -26,7 +26,7 @@ type Memory struct {
 
 // New creates a knowledge store at dir. Directory is created if missing.
 func New(dir string) (*Memory, error) {
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("file knowledge: %w", err)
 	}
 	return &Memory{dir: dir}, nil
@@ -165,7 +165,7 @@ func (m *Memory) Store(ctx context.Context, scope ctxpkg.ContextScope, item ctxp
 		return m.writeLines(out)
 	}
 
-	f, err := os.OpenFile(m.knowledgePath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	f, err := os.OpenFile(m.knowledgePath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("file knowledge open: %w", err)
 	}
@@ -186,7 +186,7 @@ func (m *Memory) writeLines(lines []string) error {
 	}
 	path := m.knowledgePath()
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(b.String()), 0644); err != nil {
+	if err := os.WriteFile(tmp, []byte(b.String()), 0o600); err != nil {
 		return fmt.Errorf("file knowledge write: %w", err)
 	}
 	return os.Rename(tmp, path)

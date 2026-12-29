@@ -125,7 +125,7 @@ func readWordFile(path string) (string, error) {
 // writeWordFile creates a .docx from plain text, one paragraph per line.
 func writeWordFile(path, content string) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("failed to create directory %q: %w", dir, err)
 	}
 	doc := document.New()
@@ -134,5 +134,8 @@ func writeWordFile(path, content string) error {
 		run := para.AddRun()
 		run.AddText(line)
 	}
-	return doc.SaveToFile(path)
+	if err := doc.SaveToFile(path); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
 }

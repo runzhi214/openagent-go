@@ -66,7 +66,10 @@ func RunCommand(ctx context.Context, cmdName string, argsJSON string) (string, e
 	if !ok {
 		return "", fmt.Errorf("command %q not found", cmdName)
 	}
-	mod := v.(api.Module)
+	mod, ok := v.(api.Module)
+	if !ok {
+		return "", fmt.Errorf("command %q has invalid module type", cmdName)
+	}
 	if mod.ExportedFunction("run_"+cmdName) == nil {
 		return "", fmt.Errorf("command %q has no export run_%s", cmdName, cmdName)
 	}

@@ -110,9 +110,11 @@ func (e *ExecutionRuntime) execute(ctx context.Context, session openagent.Sessio
 			return msg
 		}
 		if attempt < maxRetries {
+			timer := time.NewTimer(time.Duration(1<<uint(attempt)) * 500 * time.Millisecond)
 			select {
-			case <-time.After(time.Duration(1<<uint(attempt)) * 500 * time.Millisecond):
+			case <-timer.C:
 			case <-ctx.Done():
+				timer.Stop()
 				return msg
 			}
 		}

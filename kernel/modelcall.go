@@ -40,9 +40,11 @@ func (rt *Runtime) callModel(ctx context.Context, req openagent.ChatCompletionRe
 					Error:          lastErr,
 				},
 			})
+			timer := time.NewTimer(backoff)
 			select {
-			case <-time.After(backoff):
+			case <-timer.C:
 			case <-ctx.Done():
+				timer.Stop()
 				return nil, attempt, ctx.Err()
 			}
 		}

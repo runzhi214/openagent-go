@@ -190,6 +190,7 @@ func (t *pptxWriteTool) Execute(ctx context.Context, args json.RawMessage) *open
 	}
 
 	// Report file size for the model.
+	_ = os.Chmod(result.Path, 0o600)
 	var size int64
 	if info, err := os.Stat(result.Path); err == nil {
 		size = info.Size()

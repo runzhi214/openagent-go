@@ -114,7 +114,7 @@ func parseField(field string, lo, hi int) (mask uint64, star bool, err error) {
 			from, to = n, n
 		}
 		for v := from; v <= to; v += step {
-			mask |= 1 << uint(v)
+			mask |= uint64(1) << v
 		}
 	}
 	return mask, star, nil
@@ -136,19 +136,19 @@ func parseNum(s string, lo, hi int) (int, error) {
 
 // Match reports whether t (minute precision) satisfies the schedule.
 func (s *Schedule) Match(t time.Time) bool {
-	if s.month&(1<<uint(t.Month())) == 0 {
+	if s.month&(uint64(1)<<t.Month()) == 0 {
 		return false
 	}
-	if s.minute&(1<<uint(t.Minute())) == 0 {
+	if s.minute&(uint64(1)<<t.Minute()) == 0 {
 		return false
 	}
-	if s.hour&(1<<uint(t.Hour())) == 0 {
+	if s.hour&(uint64(1)<<t.Hour()) == 0 {
 		return false
 	}
 	// Day selection (Vixie cron): when one day field is `*`, the other
 	// alone selects the day; only when both are restricted are they OR-ed.
-	domOK := s.dom&(1<<uint(t.Day())) != 0
-	dowOK := s.dow&(1<<uint(int(t.Weekday()))) != 0
+	domOK := s.dom&(uint64(1)<<t.Day()) != 0
+	dowOK := s.dow&(uint64(1)<<t.Weekday()) != 0
 	switch {
 	case s.domStar && s.dowStar:
 		return true

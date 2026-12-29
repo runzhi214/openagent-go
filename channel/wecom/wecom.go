@@ -99,10 +99,12 @@ func (c *Channel) Start(ctx context.Context, handler channel.MessageHandler) err
 		if everReady && c.onReconnecting != nil {
 			c.onReconnecting()
 		}
+		timer := time.NewTimer(retryDelay)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return nil
-		case <-time.After(retryDelay):
+		case <-timer.C:
 		}
 		retryDelay = min(retryDelay*2, 10*time.Second)
 	}

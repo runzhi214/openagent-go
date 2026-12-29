@@ -122,9 +122,11 @@ func (c *Compressor) Summarize(ctx context.Context, messages []openagent.Message
 	var resp *openagent.ChatCompletionResponse
 	for attempt := 0; attempt <= maxRetries; attempt++ {
 		if attempt > 0 {
+			timer := time.NewTimer(c.backoffFor(attempt, lastErr))
 			select {
-			case <-time.After(c.backoffFor(attempt, lastErr)):
+			case <-timer.C:
 			case <-ctx.Done():
+				timer.Stop()
 				return nil, fmt.Errorf("summarizer: model call: %w", ctx.Err())
 			}
 		}

@@ -19,13 +19,13 @@ import (
 func main() {
 	dir, _ := os.Getwd()
 	workDir := filepath.Join(dir, "sandbox-demo")
-	os.MkdirAll(workDir, 0755)
+	os.MkdirAll(workDir, 0o700)
 	defer os.RemoveAll(workDir)
 
 	// Write a test file inside the workspace.
-	os.WriteFile(filepath.Join(workDir, "secret.txt"), []byte("this is inside the sandbox"), 0644)
+	os.WriteFile(filepath.Join(workDir, "secret.txt"), []byte("this is inside the sandbox"), 0o600)
 	// Write a file outside the workspace.
-	os.WriteFile(filepath.Join(dir, "outside.txt"), []byte("this is OUTSIDE the sandbox"), 0644)
+	os.WriteFile(filepath.Join(dir, "outside.txt"), []byte("this is OUTSIDE the sandbox"), 0o600)
 	defer os.Remove(filepath.Join(dir, "outside.txt"))
 
 	sb, err := native.New(workDir)

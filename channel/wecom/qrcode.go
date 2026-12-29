@@ -149,10 +149,12 @@ func PollQRResult(ctx context.Context, scode string, onStatus func(status string
 		if onStatus != nil {
 			onStatus(out.Data.Status)
 		}
+		timer := time.NewTimer(pollInterval)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return nil, ctx.Err()
-		case <-time.After(pollInterval):
+		case <-timer.C:
 		}
 	}
 }

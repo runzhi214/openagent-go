@@ -53,7 +53,7 @@ type Client struct {
 // config if needed, and prepares the execution environment.
 // The workDir is created if it does not exist.
 func NewClient(ctx context.Context, workDir string, cfg Config) (*Client, error) {
-	if err := os.MkdirAll(workDir, 0755); err != nil {
+	if err := os.MkdirAll(workDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create work dir: %w", err)
 	}
 

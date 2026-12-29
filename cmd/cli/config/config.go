@@ -114,9 +114,9 @@ type TelemetryConfig struct {
 	// Default: "openagent".
 	ServiceName string `json:"service_name,omitempty"`
 	// Insecure disables TLS when the endpoint is plain HTTP. Default:
-	// true (most local collectors use plain HTTP). Set false for a
-	// TLS-secured collector. Has no effect when Endpoint is a full URL
-	// — the URL's own scheme (http:// vs https://) governs TLS.
+	// false (TLS-enabled; explicitly set insecure=true for a local plain
+	// HTTP collector). Has no effect when Endpoint is a full URL — the
+	// URL's own scheme (http:// vs https://) governs TLS.
 	Insecure *bool `json:"insecure,omitempty"`
 }
 
@@ -516,7 +516,7 @@ func Load(path string) (*Config, error) {
 // crash mid-write must not leave a truncated file.
 func WriteConfig(cfg *Config, path string) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create config dir: %w", err)
 	}
 	data, err := json.MarshalIndent(cfg, "", "  ")

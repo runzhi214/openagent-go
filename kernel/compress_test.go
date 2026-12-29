@@ -78,13 +78,13 @@ func TestCompressAll_StampedRunInfoAndSession(t *testing.T) {
 		_ = store.Append(context.Background(), "compact-sess", openagent.UserMessage("msg"))
 	}
 	comp := &fakeCompressor{}
-	cap := &captureBoth{}
+	captured := &captureBoth{}
 
 	// No model wired: CompressAll's token math uses TokenizerModelID(nil) →
 	// "gpt-4" fallback. We assert RunID/SessionID, not token counts.
 	cfg := agent.New("test", agent.WithMaxTurns(1))
 	deps := Deps{
-		Observer:     cap,
+		Observer:     captured,
 		SessionStore: store,
 		Compressor:   comp,
 	}
@@ -103,7 +103,7 @@ func TestCompressAll_StampedRunInfoAndSession(t *testing.T) {
 		t.Fatalf("CompressStats.Compressed = %d, want >0 (summary did not advance)", st.Compressed)
 	}
 
-	_, decs := cap.snapshot()
+	_, decs := captured.snapshot()
 	if len(decs) == 0 {
 		t.Fatal("CompressAll emitted no DecisionEvents; observer wiring broken")
 	}
@@ -321,14 +321,14 @@ func TestCompressAll_FreedEventCarriesSixKeys(t *testing.T) {
 		_ = store.Append(context.Background(), "sixkey-sess", openagent.UserMessage("msg"))
 	}
 	comp := &fakeCompressor{}
-	cap := &captureBoth{}
+	captured := &captureBoth{}
 	cfg := agent.New("test", agent.WithMaxTurns(1))
-	rt := New(cfg, Deps{Observer: cap, SessionStore: store, Compressor: comp})
+	rt := New(cfg, Deps{Observer: captured, SessionStore: store, Compressor: comp})
 
 	if _, err := rt.CompressAll(context.Background(), "sixkey-sess"); err != nil {
 		t.Fatalf("CompressAll: %v", err)
 	}
-	_, decs := cap.snapshot()
+	_, decs := captured.snapshot()
 	var freed *openagent.DecisionEvent
 	for i := range decs {
 		if decs[i].Outcome == openagent.OutcomeFreed {

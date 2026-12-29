@@ -2301,7 +2301,7 @@ func (m *Model) exportTranscript() (tea.Model, tea.Cmd) {
 	if dir == "" {
 		dir = "."
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return m.openExportPanel("Export failed: " + err.Error())
 	}
 	name := filepath.Join(dir, fmt.Sprintf("chat-%s.md", time.Now().Format("20060102-150405")))
@@ -3548,7 +3548,10 @@ func foldOutput(s string, maxLines int) string {
 // on, e.g. "48;2;28;28;28". Since the transcript went cardless (opencode
 // style), that surface is the page background itself.
 func mdSurfaceSeq() string {
-	rgb := color.RGBAModel.Convert(theme.BgNormal).(color.RGBA)
+	rgb, ok := color.RGBAModel.Convert(theme.BgNormal).(color.RGBA)
+	if !ok {
+		return ""
+	}
 	return fmt.Sprintf("48;2;%d;%d;%d", rgb.R, rgb.G, rgb.B)
 }
 

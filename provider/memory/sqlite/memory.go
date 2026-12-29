@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"os"
 	"sort"
 	"strings"
 
@@ -46,6 +47,12 @@ func New(path string) (*Memory, error) {
 	if err := m.migrate(); err != nil {
 		db.Close()
 		return nil, err
+	}
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		if err := os.Chmod(p, 0o600); err != nil && !os.IsNotExist(err) {
+			db.Close()
+			return nil, fmt.Errorf("sqlite knowledge: chmod %s: %w", p, err)
+		}
 	}
 	return m, nil
 }

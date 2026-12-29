@@ -56,7 +56,7 @@ func feishuQRPath() (urlPath, imgPath, expiresAtPath string) {
 // re-registration.
 func saveFeishuQR(url string, expireIn int) error {
 	urlPath, imgPath, expiresAtPath := feishuQRPath()
-	if err := os.MkdirAll(filepath.Dir(urlPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(urlPath), 0o700); err != nil {
 		return err
 	}
 	png, err := qrcode.Encode(url, qrcode.Medium, 256)

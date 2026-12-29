@@ -19,6 +19,10 @@ type Grep struct {
 	workDir string
 }
 
+// maxPatternLen bounds model-supplied regex patterns to avoid wasting CPU
+// on pathological but RE2-safe inputs.
+const maxPatternLen = 4096
+
 func NewGrep(workDir string) *Grep {
 	abs, _ := filepath.Abs(workDir)
 	return &Grep{workDir: abs}
@@ -48,6 +52,10 @@ func (t *Grep) Execute(ctx context.Context, args json.RawMessage) *openagent.Too
 		} else {
 			return openagent.ErrorResult(err, false, "")
 		}
+	}
+
+	if len(params.Pattern) > maxPatternLen {
+		return openagent.ErrorResult(fmt.Errorf("grep: pattern too long (%d bytes, max %d)", len(params.Pattern), maxPatternLen), false, "")
 	}
 
 	re, err := regexp.Compile(params.Pattern)

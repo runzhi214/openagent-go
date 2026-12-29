@@ -179,7 +179,7 @@ func readExcelFile(path, sheetName string) (string, error) {
 // Returns the row count and max column count.
 func writeExcelFile(path, sheetName, csvData string) (rowCount, colCount int, err error) {
 	dir := filepath.Dir(path)
-	if mkErr := os.MkdirAll(dir, 0o755); mkErr != nil {
+	if mkErr := os.MkdirAll(dir, 0o700); mkErr != nil {
 		return 0, 0, fmt.Errorf("failed to create directory %q: %w", dir, mkErr)
 	}
 
@@ -218,6 +218,9 @@ func writeExcelFile(path, sheetName, csvData string) (rowCount, colCount int, er
 
 	if saveErr := f.SaveAs(path); saveErr != nil {
 		return 0, 0, fmt.Errorf("failed to save file: %w", saveErr)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		return 0, 0, fmt.Errorf("failed to set file mode: %w", err)
 	}
 	return len(records), maxCols, nil
 }

@@ -100,7 +100,7 @@ func (m *twoTurnModel) ContextWindow() int { return 128_000 }
 //   - the governance human layer emitted at least one DecisionEvent (wiring
 //     end-to-end: RunObserver that implements DecisionObserver → ctx → Engine)
 func TestRun_TrajectoryGrouping(t *testing.T) {
-	cap := &captureBoth{}
+	captured := &captureBoth{}
 	model := &twoTurnModel{}
 	tool := &nonStreamingTool{} // reused from runtime_test.go
 
@@ -110,7 +110,7 @@ func TestRun_TrajectoryGrouping(t *testing.T) {
 	)
 	deps := Deps{
 		Tools:         []openagent.Tool{tool},
-		Observer:      cap,
+		Observer:      captured,
 		HumanApprover: allowHuman{},
 	}
 	rt := New(cfg, deps)
@@ -130,7 +130,7 @@ func TestRun_TrajectoryGrouping(t *testing.T) {
 		t.Fatal("StreamDone.RunID is empty; kernel did not stamp run_id")
 	}
 
-	stages, decs := cap.snapshot()
+	stages, decs := captured.snapshot()
 
 	// Every stage event carries the run's RunID.
 	for i, s := range stages {
@@ -264,7 +264,7 @@ func (r *runOnlyStageObs) ObserveStage(_ context.Context, e openagent.StageEvent
 // (parent_run_id → child RunID/ParentRunID). Solo runs (no pre-stamp) keep
 // empty ParentRunID — verified by TestRun_TrajectoryGrouping above.
 func TestRun_ParentRunIDPropagation(t *testing.T) {
-	cap := &captureBoth{}
+	captured := &captureBoth{}
 	model := &twoTurnModel{}
 	tool := &nonStreamingTool{}
 
@@ -278,7 +278,7 @@ func TestRun_ParentRunIDPropagation(t *testing.T) {
 	cfg := agent.New("test", agent.WithModel(model), agent.WithMaxTurns(2))
 	deps := Deps{
 		Tools:         []openagent.Tool{tool},
-		Observer:      cap,
+		Observer:      captured,
 		HumanApprover: allowHuman{},
 	}
 	rt := New(cfg, deps)
@@ -310,7 +310,7 @@ func TestRun_ParentRunIDPropagation(t *testing.T) {
 		t.Errorf("RunResult.ParentRunID = %q, want %q", result.ParentRunID, parentRunID)
 	}
 
-	stages, decs := cap.snapshot()
+	stages, decs := captured.snapshot()
 
 	// Every event the child emitted must carry the child's RunID AND the
 	// parent's RunID as ParentRunID.

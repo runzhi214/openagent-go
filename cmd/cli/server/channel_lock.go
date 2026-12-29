@@ -32,7 +32,7 @@ type ChannelLock struct {
 // instance holds it.
 func AcquireChannelLock(name string) (*ChannelLock, error) {
 	p := filepath.Join(channelDir(name), name+".lock")
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, err
 	}
 	l, err := utils.AcquireFileLock(p)

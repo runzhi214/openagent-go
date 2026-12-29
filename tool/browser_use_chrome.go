@@ -33,6 +33,12 @@ const (
 	// cftDownloadRetries bounds download attempts; a flaky mirror should
 	// not kill the whole tool.
 	cftDownloadRetries = 3
+
+	cftMaxManifestBytes int64 = 1 << 20 // 1 MiB
+	cftMaxDownloadBytes int64 = 1 << 30 // 1 GiB
+	cftMaxExtractBytes  int64 = 2 << 30 // 2 GiB total uncompressed
+	cftMaxLinkBytes     int64 = 4 << 10 // 4 KiB symlink target
+	cftMaxExtractFiles        = 20_000
 )
 
 // cftCacheDirName is the subdirectory under the OS cache dir, named after
@@ -219,7 +225,7 @@ func downloadChromeForTesting(ctx context.Context) (string, error) {
 
 	// Download + extract the zip.
 	zipPath := filepath.Join(versionDir, "chrome.zip")
-	if err := os.MkdirAll(versionDir, 0o755); err != nil {
+	if err := os.MkdirAll(versionDir, 0o700); err != nil {
 		return "", fmt.Errorf("create cache dir: %w", err)
 	}
 	if err := downloadWithRetries(ctx, downloadURL, zipPath); err != nil {
@@ -260,7 +266,7 @@ func fetchCFTManifest(ctx context.Context) (*cftVersionResponse, error) {
 		return nil, fmt.Errorf("CfT manifest HTTP %d", resp.StatusCode)
 	}
 	var m cftVersionResponse
-	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, cftMaxManifestBytes+1)).Decode(&m); err != nil {
 		return nil, fmt.Errorf("decode CfT manifest: %w", err)
 	}
 	if m.Channels.Stable.Version == "" {
@@ -276,9 +282,11 @@ func downloadWithRetries(ctx context.Context, url, destPath string) error {
 	var lastErr error
 	for attempt := 0; attempt < cftDownloadRetries; attempt++ {
 		if attempt > 0 {
+			timer := time.NewTimer(time.Duration(1<<attempt) * time.Second)
 			select {
-			case <-time.After(time.Duration(1<<attempt) * time.Second):
+			case <-timer.C:
 			case <-ctx.Done():
+				timer.Stop()
 				return ctx.Err()
 			}
 		}
@@ -306,13 +314,16 @@ func downloadFile(ctx context.Context, url, destPath string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("HTTP %d for %s", resp.StatusCode, url)
 	}
+	if resp.ContentLength > cftMaxDownloadBytes {
+		return fmt.Errorf("download exceeds %d byte limit", cftMaxDownloadBytes)
+	}
 
 	tmpPath := destPath + ".tmp"
-	f, err := os.Create(tmpPath)
+	f, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(f, resp.Body); err != nil {
+	if _, err := copyLimited(f, resp.Body, cftMaxDownloadBytes); err != nil {
 		f.Close()
 		_ = os.Remove(tmpPath)
 		return err
@@ -324,9 +335,40 @@ func downloadFile(ctx context.Context, url, destPath string) error {
 	return os.Rename(tmpPath, destPath)
 }
 
+// copyLimited copies at most limit bytes from src to dst and errors when the
+// source produces more than limit bytes.
+func copyLimited(dst io.Writer, src io.Reader, limit int64) (int64, error) {
+	n, err := io.Copy(dst, io.LimitReader(src, limit+1))
+	if err != nil {
+		return n, err
+	}
+	if n > limit {
+		return n, fmt.Errorf("copy exceeds %d byte limit", limit)
+	}
+	return n, nil
+}
+
+// safeZipEntryPath joins a zip entry name under destAbs and rejects names
+// that would escape it (including absolute paths and ".." segments).
+func safeZipEntryPath(destAbs, name string) (string, error) {
+	if name == "" {
+		return "", fmt.Errorf("zip entry has empty name")
+	}
+	native := filepath.FromSlash(name)
+	if filepath.IsAbs(native) {
+		return "", fmt.Errorf("zip entry %q is absolute", name)
+	}
+	target := filepath.Join(destAbs, native)
+	rel, err := filepath.Rel(destAbs, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("zip-slip: entry %q escapes destination", name)
+	}
+	return target, nil
+}
+
 // extractZipSafe extracts a zip into dest, rejecting entries whose path
-// escapes dest (zip-slip protection). Each entry's parent dir is created as
-// needed; file permissions are restored from the zip header.
+// escapes dest (zip-slip protection), special files, unsafe symlinks, and
+// archives that exceed the file-count or decompressed-size limits.
 func extractZipSafe(zipPath, dest string) error {
 	r, err := zip.OpenReader(zipPath)
 	if err != nil {
@@ -338,39 +380,90 @@ func extractZipSafe(zipPath, dest string) error {
 	if err != nil {
 		return err
 	}
+	if len(r.File) > cftMaxExtractFiles {
+		return fmt.Errorf("zip contains too many entries: %d > %d", len(r.File), cftMaxExtractFiles)
+	}
 
+	var total int64
 	for _, f := range r.File {
-		// zip-slip: the joined path must stay under destAbs.
-		target := filepath.Join(destAbs, f.Name)
-		if !strings.HasPrefix(target+string(filepath.Separator), destAbs+string(filepath.Separator)) && target != destAbs {
-			return fmt.Errorf("zip-slip: entry %q escapes destination", f.Name)
+		target, err := safeZipEntryPath(destAbs, f.Name)
+		if err != nil {
+			return err
 		}
+		mode := f.Mode()
 
-		if f.FileInfo().IsDir() {
-			if err := os.MkdirAll(target, 0o755); err != nil {
+		if mode.IsDir() {
+			if err := os.MkdirAll(target, 0o700); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		if !mode.IsRegular() && mode&os.ModeSymlink == 0 {
+			return fmt.Errorf("zip entry %q has unsupported file type %s", f.Name, mode.Type())
+		}
+		if f.UncompressedSize64 > uint64(cftMaxExtractBytes) {
+			return fmt.Errorf("zip entry %q exceeds %d byte limit", f.Name, cftMaxExtractBytes)
+		}
+		if total+int64(f.UncompressedSize64) > cftMaxExtractBytes {
+			return fmt.Errorf("zip exceeds %d byte total decompressed limit", cftMaxExtractBytes)
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 			return err
 		}
+
 		rc, err := f.Open()
 		if err != nil {
 			return err
 		}
-		out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode())
+
+		if mode&os.ModeSymlink != 0 {
+			linkPath, err := io.ReadAll(io.LimitReader(rc, cftMaxLinkBytes+1))
+			rc.Close()
+			if err != nil {
+				return err
+			}
+			if int64(len(linkPath)) > cftMaxLinkBytes {
+				return fmt.Errorf("zip symlink %q target exceeds %d byte limit", f.Name, cftMaxLinkBytes)
+			}
+			linkTarget := string(linkPath)
+			if filepath.IsAbs(linkTarget) {
+				return fmt.Errorf("zip symlink %q has absolute target", f.Name)
+			}
+			resolved := filepath.Join(filepath.Dir(target), linkTarget)
+			rel, err := filepath.Rel(destAbs, resolved)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				return fmt.Errorf("zip-slip: symlink %q escapes destination", f.Name)
+			}
+			_ = os.Remove(target)
+			if err := os.Symlink(linkTarget, target); err != nil {
+				return fmt.Errorf("create symlink %q: %w", f.Name, err)
+			}
+			continue
+		}
+
+		// Strip group/other bits and any setuid/setgid; preserve execute bit
+		// only as owner-execute.
+		perm := os.FileMode(0o600)
+		if mode.Perm()&0o111 != 0 {
+			perm = 0o700
+		}
+		out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
 		if err != nil {
 			rc.Close()
 			return err
 		}
-		if _, err := io.Copy(out, rc); err != nil {
-			rc.Close()
-			out.Close()
-			return err
-		}
+		n, copyErr := copyLimited(out, rc, cftMaxExtractBytes-total)
+		closeErr := out.Close()
 		rc.Close()
-		out.Close()
+		if copyErr != nil {
+			_ = os.Remove(target)
+			return copyErr
+		}
+		if closeErr != nil {
+			_ = os.Remove(target)
+			return closeErr
+		}
+		total += n
 	}
 	return nil
 }

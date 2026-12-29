@@ -29,6 +29,17 @@ import (
 // fires as soon as <body> exists, not when the SPA has finished rendering.
 const browserFetchWait = 10 * time.Second
 
+// validateBrowserURL applies the same entry-level URL + SSRF policy used by
+// webfetch/websearch before handing a URL to Chrome (which otherwise bypasses
+// our HTTP-client dialer checks).
+func validateBrowserURL(raw string) error {
+	u, err := utils.ValidateRequestURL(raw)
+	if err != nil {
+		return err
+	}
+	return utils.ResolveAndCheck(u.Hostname())
+}
+
 // newBrowserCtx creates an allocator + browser context with the given timeout.
 // The Chrome binary is resolved via resolveChromePath (system Chrome or CfT
 // download). The context is cancelled (Chrome killed) when the caller defers
@@ -86,7 +97,7 @@ func (t *browserNavigateTool) Execute(ctx context.Context, args json.RawMessage)
 	if err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_navigate: %w", err), false, "")
 	}
-	if _, err := utils.ValidateRequestURL(p.URL); err != nil {
+	if err := validateBrowserURL(p.URL); err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_navigate: %w", err), false, "")
 	}
 
@@ -130,7 +141,7 @@ func (t *browserScreenshotTool) Execute(ctx context.Context, args json.RawMessag
 	if err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_screenshot: %w", err), false, "")
 	}
-	if _, err := utils.ValidateRequestURL(p.URL); err != nil {
+	if err := validateBrowserURL(p.URL); err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_screenshot: %w", err), false, "")
 	}
 
@@ -188,7 +199,7 @@ func (t *browserEvaluateTool) Execute(ctx context.Context, args json.RawMessage)
 	if err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_evaluate: %w", err), false, "")
 	}
-	if _, err := utils.ValidateRequestURL(p.URL); err != nil {
+	if err := validateBrowserURL(p.URL); err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_evaluate: %w", err), false, "")
 	}
 
@@ -241,7 +252,7 @@ func (t *browserClickTool) Execute(ctx context.Context, args json.RawMessage) *o
 	if err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_click: %w", err), false, "")
 	}
-	if _, err := utils.ValidateRequestURL(p.URL); err != nil {
+	if err := validateBrowserURL(p.URL); err != nil {
 		return openagent.ErrorResult(fmt.Errorf("browser_click: %w", err), false, "")
 	}
 

@@ -100,8 +100,8 @@ func TestMemory_StoreIndexEmbedding_StampsJoinKey(t *testing.T) {
 	defer m.Close()
 	m.WithEmbedder(constEmbedder{dim: 4})
 
-	cap := &captureDec{}
-	ctx := kernelCtx(t, cap)
+	captured := &captureDec{}
+	ctx := kernelCtx(t, captured)
 
 	if err := m.Store(ctx, ctxpkg.ContextScope{UserID: "u1"}, ctxpkg.MemoryItem{
 		Kind: "fact", Content: "the sky is blue", Topic: "sky",
@@ -109,7 +109,7 @@ func TestMemory_StoreIndexEmbedding_StampsJoinKey(t *testing.T) {
 		t.Fatalf("Store: %v", err)
 	}
 
-	decs := cap.snapshot()
+	decs := captured.snapshot()
 	if len(decs) == 0 {
 		t.Fatal("Store emitted no DecisionEvent; indexEmbedding did not fire")
 	}
@@ -151,8 +151,8 @@ func TestMemory_Recall_VectorHit_StampsJoinKey(t *testing.T) {
 		t.Fatalf("seed Store: %v", err)
 	}
 
-	cap := &captureDec{}
-	ctx := kernelCtx(t, cap)
+	captured := &captureDec{}
+	ctx := kernelCtx(t, captured)
 
 	entries, err := m.Recall(ctx, ctxpkg.ContextScope{UserID: "u1"}, "anything", 5)
 	if err != nil {
@@ -162,7 +162,7 @@ func TestMemory_Recall_VectorHit_StampsJoinKey(t *testing.T) {
 		t.Fatal("Recall returned no entries; seed did not take — vector Hit branch won't fire")
 	}
 
-	decs := cap.snapshot()
+	decs := captured.snapshot()
 	var hit *openagent.DecisionEvent
 	for i := range decs {
 		if decs[i].Layer == openagent.DecisionVectorRecall && decs[i].Outcome == openagent.OutcomeHit {
@@ -189,15 +189,15 @@ func TestMemory_Recall_KeywordMiss_StampsJoinKey(t *testing.T) {
 	defer m.Close()
 	// No embedder → vector path skipped, keyword fallback used.
 
-	cap := &captureDec{}
-	ctx := kernelCtx(t, cap)
+	captured := &captureDec{}
+	ctx := kernelCtx(t, captured)
 
 	// Query that won't match any keyword (no rows stored) → keyword Miss.
 	if _, err := m.Recall(ctx, ctxpkg.ContextScope{UserID: "u1"}, "nomatch", 5); err != nil {
 		t.Fatalf("Recall: %v", err)
 	}
 
-	decs := cap.snapshot()
+	decs := captured.snapshot()
 	if len(decs) == 0 {
 		t.Fatal("keyword recall emitted no DecisionEvent")
 	}

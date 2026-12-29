@@ -47,7 +47,7 @@ func writeProviderMirrorConfig(workDir string, mirrors []string) (string, error)
 	b.WriteString("}\n")
 
 	path := filepath.Join(workDir, ".terraformrc")
-	if err := os.WriteFile(path, []byte(b.String()), 0644); err != nil {
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
 		return "", fmt.Errorf("write terraformrc: %w", err)
 	}
 	return path, nil

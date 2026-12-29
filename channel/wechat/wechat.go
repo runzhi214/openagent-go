@@ -255,7 +255,7 @@ func (c *Channel) downloadMedia(ctx context.Context, media *protocol.CDNMedia, k
 
 	day := time.Now().Format("20060102")
 	dir := filepath.Join(c.mediaDir, day)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
 	if ext == "" {

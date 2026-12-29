@@ -47,7 +47,7 @@ import (
 // connections (WAL); the metadata Store shares the conversation connection.
 func buildMemory(emb config.EmbeddingConfig, embedder bool) (*sessionsqlite.MessageStore, ctxpkg.MemoryProvider, session.Store, func(), error) {
 	memDir := filepath.Join(configDir(), "memory")
-	_ = os.MkdirAll(memDir, 0755)
+	_ = os.MkdirAll(memDir, 0o700)
 	path := filepath.Join(memDir, "memory.db")
 	ms, err := sessionsqlite.NewMessageStore(path)
 	if err != nil {
@@ -827,7 +827,7 @@ Anti-patterns:
 // provider is returned — spans are created but never exported, so the otel
 // hook can be wired unconditionally.
 func setupTelemetry(ctx context.Context, cfg config.Config) (*otelhooks.TracerHolder, *otelhooks.SetupResult, func(), error) {
-	insecure := true
+	insecure := false
 	if cfg.Telemetry.Insecure != nil {
 		insecure = *cfg.Telemetry.Insecure
 	}
@@ -1100,7 +1100,7 @@ func (sw *settingsWatcher) reconfigureTelemetry(ctx context.Context, cfg config.
 		cancel()
 	}
 
-	insecure := true
+	insecure := false
 	if cfg.Telemetry.Insecure != nil {
 		insecure = *cfg.Telemetry.Insecure
 	}

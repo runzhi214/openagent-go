@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/hc-install"
@@ -18,6 +19,15 @@ import (
 	"github.com/hashicorp/hc-install/releases"
 	"github.com/hashicorp/hc-install/src"
 	oaversion "github.com/yusheng-g/openagent-go/version"
+)
+
+// Bounds for downloaded and extracted version archives: these files come
+// from configured mirrors, so cap the work a hostile or broken mirror can
+// force us to do.
+const (
+	maxDownloadBytes        int64 = 512 << 20 // 512 MiB
+	maxTerraformBinaryBytes int64 = 512 << 20 // 512 MiB
+	downloadTimeout               = 10 * time.Minute
 )
 
 // defaultInstallDir is where downloaded terraform binaries are cached.
@@ -72,7 +82,7 @@ func Install(ctx context.Context, ver string, mirrors []string, destDir string) 
 		return "", fmt.Errorf("resolve install dir: %w", err)
 	}
 	destDir = abs
-	if err := os.MkdirAll(destDir, 0755); err != nil {
+	if err := os.MkdirAll(destDir, 0o700); err != nil {
 		return "", fmt.Errorf("create install dir: %w", err)
 	}
 
@@ -273,7 +283,8 @@ func downloadFile(ctx context.Context, url, dest string) error {
 		return err
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	client := &http.Client{Timeout: downloadTimeout}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -282,14 +293,19 @@ func downloadFile(ctx context.Context, url, dest string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
+	if resp.ContentLength > maxDownloadBytes {
+		return fmt.Errorf("download exceeds %d byte limit", maxDownloadBytes)
+	}
 
-	f, err := os.Create(dest)
+	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
 
-	n, err := io.Copy(f, resp.Body)
-	f.Close()
+	n, err := copyLimited(f, resp.Body, maxDownloadBytes)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
 	if err != nil {
 		os.Remove(dest) // clean up partial download
 		return err
@@ -301,6 +317,20 @@ func downloadFile(ctx context.Context, url, dest string) error {
 	return nil
 }
 
+// copyLimited copies at most limit bytes from src to dst and errors when the
+// source produces more than limit bytes. It prevents unbounded downloads and
+// decompression-bomb writes.
+func copyLimited(dst io.Writer, src io.Reader, limit int64) (int64, error) {
+	n, err := io.Copy(dst, io.LimitReader(src, limit+1))
+	if err != nil {
+		return n, err
+	}
+	if n > limit {
+		return n, fmt.Errorf("copy exceeds %d byte limit", limit)
+	}
+	return n, nil
+}
+
 // copyFile copies src to dst and makes dst executable.
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
@@ -309,7 +339,7 @@ func copyFile(src, dst string) error {
 	}
 	defer in.Close()
 
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0755)
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o700)
 	if err != nil {
 		return err
 	}
@@ -338,23 +368,34 @@ func unzip(zipPath, destPath string) error {
 		if name != "terraform" && name != "terraform.exe" {
 			continue
 		}
+		if !f.Mode().IsRegular() {
+			return fmt.Errorf("terraform archive entry %q is not a regular file", f.Name)
+		}
+		if f.UncompressedSize64 > uint64(maxTerraformBinaryBytes) {
+			return fmt.Errorf("terraform binary exceeds %d byte limit", maxTerraformBinaryBytes)
+		}
 
 		rc, err := f.Open()
 		if err != nil {
 			return err
 		}
 
-		out, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0755)
+		out, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o700)
 		if err != nil {
 			rc.Close()
 			return err
 		}
 
-		_, err = io.Copy(out, rc)
-		out.Close()
+		_, copyErr := copyLimited(out, rc, maxTerraformBinaryBytes)
+		closeErr := out.Close()
 		rc.Close()
-		if err != nil {
-			return err
+		if copyErr != nil {
+			_ = os.Remove(destPath)
+			return copyErr
+		}
+		if closeErr != nil {
+			_ = os.Remove(destPath)
+			return closeErr
 		}
 		return nil
 	}

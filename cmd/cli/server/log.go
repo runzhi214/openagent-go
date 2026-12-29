@@ -39,7 +39,7 @@ func SetupLog(cfg config.LogConfig) (func(), error) {
 	mw := &multiCloser{}
 
 	if cfg.File != "" {
-		if err := os.MkdirAll(filepath.Dir(cfg.File), 0755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(cfg.File), 0o700); err != nil {
 			return nil, fmt.Errorf("log dir: %w", err)
 		}
 		rw, err := newRotWriter(cfg.File, cfg.MaxSize, cfg.MaxBackups)
@@ -65,6 +65,10 @@ func SetupLog(cfg config.LogConfig) (func(), error) {
 		Level: level,
 	})
 	slog.SetDefault(slog.New(h))
+
+	if strings.EqualFold(cfg.Level, "trace") {
+		slog.Warn("log.level=trace dumps full model requests including user data and secrets; use only for local debugging and protect the log file")
+	}
 
 	// Redirect log.Printf etc. to the same writer.
 	log.SetOutput(mw)
@@ -105,6 +109,9 @@ func ReconfigureLogLevel(level string) {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(*w, &slog.HandlerOptions{
 		Level: lvl,
 	})))
+	if lvl == kernel.LevelTrace {
+		slog.Warn("log.level=trace dumps full model requests including user data and secrets; use only for local debugging and protect the log file")
+	}
 }
 
 // ── multiCloser ──
@@ -161,7 +168,7 @@ type rotWriter struct {
 }
 
 func newRotWriter(path string, maxSizeMB, maxBackups int) (*rotWriter, error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +202,7 @@ func (w *rotWriter) rotate() {
 	backup := w.path + "." + ts
 	os.Rename(w.path, backup)
 
-	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
 	}

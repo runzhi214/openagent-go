@@ -74,6 +74,11 @@ func fetchBrowserPageContent(ctx context.Context, rawURL string, timeoutSecs int
 	if finalURL == "" {
 		finalURL = rawURL
 	}
+	if finalURL != rawURL {
+		if err := validateBrowserURL(finalURL); err != nil {
+			return "", "", "", fmt.Errorf("redirect target rejected: %w", err)
+		}
+	}
 	return text, title, finalURL, nil
 }
 

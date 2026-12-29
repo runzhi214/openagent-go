@@ -98,7 +98,7 @@ type JobManager struct {
 // orphaned running jobs (left behind by a process crash mid-job) are marked
 // failed so clients learn to retry instead of polling forever.
 func NewJobManager(jobsDir string) *JobManager {
-	_ = os.MkdirAll(jobsDir, 0o755)
+	_ = os.MkdirAll(jobsDir, 0o700)
 	m := &JobManager{
 		jobsDir: jobsDir,
 		running: make(map[string]*runningJob),
@@ -292,9 +292,11 @@ func (m *JobManager) Get(ctx context.Context, id string, wait time.Duration) (*J
 		if job.Status != JobRunning || wait <= 0 || time.Now().After(deadline) {
 			return job, nil
 		}
+		timer := time.NewTimer(500 * time.Millisecond)
 		select {
-		case <-time.After(500 * time.Millisecond):
+		case <-timer.C:
 		case <-ctx.Done():
+			timer.Stop()
 			return job, nil
 		}
 	}

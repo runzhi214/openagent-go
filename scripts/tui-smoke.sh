@@ -11,6 +11,7 @@
 #
 # Requires: go (unless SKIP_BUILD=1), tu on PATH or ~/.local/bin.
 set -euo pipefail
+umask 077
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -46,7 +47,7 @@ shot() { # shot <desc> — capture the screen text; echoes it for grepping
     echo "$out"
 }
 
-expect() { # expect <desc> <needle>
+assert_screen() { # assert_screen <desc> <needle>
     grep -q "$2" "$WORKDIR/last.json" || fail "$1: expected /$2/ on screen"
     say "ok: $1 (/$2/)"
 }
@@ -62,14 +63,14 @@ tu run --name "$NAME" --cwd "$WORKDIR" --size "$SIZE" "$BIN" tui >/dev/null
 
 say "Welcome screen"
 shot welcome
-expect "welcome" "Run /sessions to list, pin, and continue sessions"
-expect "welcome" "0.0.1"                                       # status bar version
-expect "welcome" "ctrl+p commands"                             # input footer hints
+assert_screen "welcome" "Run /sessions to list, pin, and continue sessions"
+assert_screen "welcome" "0.0.1"                                       # status bar version
+assert_screen "welcome" "ctrl+p commands"                             # input footer hints
 
 say "Slash command sheet"
 tu type --name "$NAME" "/"
 shot slash
-expect "slash sheet" "Switch session"
+assert_screen "slash sheet" "Switch session"
 refuse "slash sheet" "Unknown command"
 
 say "Models popup"
@@ -78,8 +79,8 @@ sleep 0.3 # Esc + "/" in one PTY read decodes as Alt+/, so let Esc settle
 tu type --name "$NAME" "/models"
 tu press --name "$NAME" Enter
 shot models
-expect "models popup" "Models"
-expect "models popup" "esc close"
+assert_screen "models popup" "Models"
+assert_screen "models popup" "esc close"
 if ! grep -q "No model options" "$WORKDIR/last.json"; then
     # Rows are listed: the highlight must be the fill alone — no state dots
     # on list rows (toggle ○/● live in the command sheet, not here).

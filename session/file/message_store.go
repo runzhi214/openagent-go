@@ -29,7 +29,7 @@ type MessageStore struct {
 
 // NewMessageStore creates a store at dir. Directory is created if missing.
 func NewMessageStore(dir string) (*MessageStore, error) {
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("file message store: %w", err)
 	}
 	return &MessageStore{dir: dir, nextIdx: make(map[string]int64)}, nil
@@ -96,7 +96,7 @@ func (m *MessageStore) Append(ctx context.Context, sessionID string, msg openage
 	msg.Index = m.nextIdx[sessionID]
 	m.nextIdx[sessionID]++
 
-	f, err := os.OpenFile(m.sessionPath(sessionID), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	f, err := os.OpenFile(m.sessionPath(sessionID), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("file message store append: %w", err)
 	}
@@ -365,7 +365,7 @@ func (m *MessageStore) writeCompressed(sessionID string, cc *openagent.Compresse
 	// silently reads back as "no history".
 	path := m.compressedPath(sessionID)
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0644); err != nil {
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)

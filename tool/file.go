@@ -31,9 +31,9 @@ func ValidatePath(workDir, p string) (string, error) {
 		return "", fmt.Errorf("invalid path: %w", err)
 	}
 	// Resolve symlinks to prevent /workspace/link → /etc escapes.
-	real, err := filepath.EvalSymlinks(abs)
+	resolved, err := filepath.EvalSymlinks(abs)
 	if err == nil {
-		abs = real
+		abs = resolved
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Errorf("invalid path: %w", err)
 	}
@@ -204,19 +204,19 @@ func (t *WriteFile) Execute(ctx context.Context, args json.RawMessage) *openagen
 		return openagent.ErrorResult(err, false, "")
 	}
 
-	if err := os.MkdirAll(filepath.Dir(abs), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(abs), 0o700); err != nil {
 		return openagent.ErrorResult(fmt.Errorf("write: %w", err), false, "")
 	}
 
 	var wroteBytes int
 	if params.Append {
 		// Append: open existing (or create) and add to the end. Preserve
-		// the existing file mode; for a new file default to 0644.
+		// the existing file mode; for a new file default to 0600.
 		var f *os.File
 		if info, statErr := os.Stat(abs); statErr == nil && !info.IsDir() {
 			f, err = os.OpenFile(abs, os.O_WRONLY|os.O_APPEND, info.Mode())
 		} else {
-			f, err = os.OpenFile(abs, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0644)
+			f, err = os.OpenFile(abs, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 		}
 		if err != nil {
 			return openagent.ErrorResult(fmt.Errorf("write (append): %w", err), false, "")
@@ -415,11 +415,10 @@ func (t *EditFile) Execute(ctx context.Context, args json.RawMessage) *openagent
 }
 
 // writeFilePreservingMode writes content, keeping the target's existing
-// mode (Claude Code/Codex convention) — a fixed 0644 would strip
-// executable bits and 0600 permissions on edited files. New files use
-// 0644.
+// mode (Claude Code/Codex convention) — a fixed 0600 would strip executable
+// bits and restrictive modes on edited files. New files use 0600.
 func writeFilePreservingMode(path string, content []byte) error {
-	mode := os.FileMode(0644)
+	mode := os.FileMode(0o600)
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode()
 	}

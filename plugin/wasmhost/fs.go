@@ -25,7 +25,7 @@ func (osFS) ReadFile(path string) ([]byte, error) {
 }
 
 func (osFS) WriteFile(path string, data []byte) error {
-	return os.WriteFile(path, data, 0o644)
+	return os.WriteFile(path, data, 0o600)
 }
 
 func (osFS) ReadDir(path string) ([]os.DirEntry, error) {

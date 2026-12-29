@@ -268,14 +268,14 @@ func (t *HTTPRequest) Execute(ctx context.Context, args json.RawMessage) *openag
 		result["body"] = parseBody(respBody)
 	} else {
 		dir := filepath.Join(opentool.ArtifactRoot(), "iac-server")
-		_ = os.MkdirAll(dir, 0755)
+		_ = os.MkdirAll(dir, 0o700)
 		name := fmt.Sprintf("http_%d.json", time.Now().UnixNano())
 		path := filepath.Join(dir, name)
 		formatted, err := json.MarshalIndent(parseBody(respBody), "", "  ")
 		if err != nil {
 			return openagent.ErrorResult(fmt.Errorf("http_request: format body: %w", err), false, "")
 		}
-		if err := os.WriteFile(path, formatted, 0644); err != nil {
+		if err := os.WriteFile(path, formatted, 0o600); err != nil {
 			// Fallback: return inline truncated.
 			result["body"] = parseBody(respBody[:maxInlineBody])
 			result["truncated"] = true

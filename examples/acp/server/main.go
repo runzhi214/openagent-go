@@ -81,7 +81,7 @@ func (s *calcServer) OnNewSession(ctx context.Context, req openacp.NewSessionReq
 	id := fmt.Sprintf("sess_%d", s.nextID)
 	st := &sessionState{id: id, cwd: req.Cwd, updatedAt: time.Now()}
 	s.sessions[id] = st
-	log.Printf("new session: %s (cwd=%s)", id, req.Cwd)
+	log.Printf("new session (cwd=%s)", req.Cwd)
 	return &openacp.NewSessionResponse{SessionID: id}, nil
 }
 
@@ -93,7 +93,7 @@ func (s *calcServer) OnLoadSession(ctx context.Context, req openacp.LoadSessionR
 		return nil, fmt.Errorf("session not found: %s", req.SessionID)
 	}
 	st.updatedAt = time.Now()
-	log.Printf("load session: %s", req.SessionID)
+	log.Printf("load session")
 	return &openacp.LoadSessionResponse{}, nil
 }
 
@@ -111,7 +111,7 @@ func (s *calcServer) OnCloseSession(ctx context.Context, req openacp.CloseSessio
 	s.mu.Lock()
 	delete(s.sessions, req.SessionID)
 	s.mu.Unlock()
-	log.Printf("close session: %s", req.SessionID)
+	log.Printf("close session")
 	return &openacp.CloseSessionResponse{}, nil
 }
 
@@ -119,7 +119,7 @@ func (s *calcServer) OnDeleteSession(ctx context.Context, req openacp.DeleteSess
 	s.mu.Lock()
 	delete(s.sessions, req.SessionID)
 	s.mu.Unlock()
-	log.Printf("delete session: %s", req.SessionID)
+	log.Printf("delete session")
 	return &openacp.DeleteSessionResponse{}, nil
 }
 
@@ -169,7 +169,7 @@ func (s *calcServer) OnPrompt(ctx context.Context, req openacp.PromptRequest, se
 			break
 		}
 	}
-	log.Printf("prompt [%s]: %q", req.SessionID, truncate(input, 60))
+	log.Printf("prompt received")
 
 	s.mu.Lock()
 	if st, ok := s.sessions[req.SessionID]; ok {
@@ -219,7 +219,7 @@ func (s *calcServer) handleCalculation(ctx context.Context, sessionID, expr stri
 }
 
 func (s *calcServer) OnCancel(ctx context.Context, sid openacp.SessionId) error {
-	log.Printf("cancel: %s", sid)
+	log.Printf("cancel")
 	return nil
 }
 
@@ -290,11 +290,4 @@ func firstLine(s string, maxLen int) string {
 		return s[:maxLen] + "..."
 	}
 	return s
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
 }

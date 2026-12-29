@@ -129,7 +129,7 @@ func (p *Proc) Paths() (stdout, stderr, exitCode string) {
 // if it doesn't exist. baseDir should be inside the sandbox workspace so the
 // model can read process output files.
 func NewManager(baseDir string) (*Manager, error) {
-	if err := os.MkdirAll(baseDir, 0755); err != nil {
+	if err := os.MkdirAll(baseDir, 0o700); err != nil {
 		return nil, fmt.Errorf("process manager: %w", err)
 	}
 	return &Manager{
@@ -151,7 +151,7 @@ func (m *Manager) Create(command string) (*Proc, error) {
 	id := m.genID()
 
 	dir := filepath.Join(m.baseDir, id)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("process %s: %w", id, err)
 	}
 
@@ -159,18 +159,18 @@ func (m *Manager) Create(command string) (*Proc, error) {
 	stderrPath := filepath.Join(dir, "stderr.log")
 	exitCodePath := filepath.Join(dir, "exit.code")
 
-	stdoutF, err := os.Create(stdoutPath)
+	stdoutF, err := os.OpenFile(stdoutPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		os.RemoveAll(dir)
 		return nil, fmt.Errorf("process %s stdout: %w", id, err)
 	}
-	stderrF, err := os.Create(stderrPath)
+	stderrF, err := os.OpenFile(stderrPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		stdoutF.Close()
 		os.RemoveAll(dir)
 		return nil, fmt.Errorf("process %s stderr: %w", id, err)
 	}
-	exitCodeF, err := os.Create(exitCodePath)
+	exitCodeF, err := os.OpenFile(exitCodePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		stdoutF.Close()
 		stderrF.Close()

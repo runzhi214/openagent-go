@@ -67,7 +67,7 @@ const settingsSchemaDoc = `CONFIG SCHEMA (hot-reloadable groups — object keys 
     "endpoint": "localhost:4318",      // bare host:port OR full URL "http(s)://..."
     "protocol": "http",                // "http" (default) | "grpc"
     "service_name": "agent",           // OTel resource name; empty = binary name
-    "insecure": true                   // bool; ignored when endpoint is a full URL
+    "insecure": false                  // bool, default false (TLS); set true only for a plain-HTTP collector; ignored for full URL
   },
   "log": {"file": "...", "level": "info", "max_size": 10, "max_backups": 5, "max_age": 30},
   "env": {"KEY1": "VALUE1", "KEY2": "VALUE2"}  // process env vars; hot-reloadable via os.Setenv
