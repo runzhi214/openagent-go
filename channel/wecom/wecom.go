@@ -624,7 +624,9 @@ func mustJSON(v any) json.RawMessage {
 
 func newReqID() string {
 	var b [16]byte
-	_, _ = cryptoRandRead(b[:])
+	if _, err := cryptoRandRead(b[:]); err != nil {
+		panic(fmt.Sprintf("wecom: crypto/rand: %v", err))
+	}
 	return fmt.Sprintf("%x", b)
 }
 

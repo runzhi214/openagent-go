@@ -82,7 +82,9 @@ func ChunkText(text string, limit int) []string {
 func newUUID() string {
 	// UUID v4.
 	var buf [16]byte
-	_, _ = rand.Read(buf[:])
+	if _, err := rand.Read(buf[:]); err != nil {
+		panic(fmt.Sprintf("wechat protocol: crypto/rand: %v", err))
+	}
 	buf[6] = (buf[6] & 0x0f) | 0x40
 	buf[8] = (buf[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",

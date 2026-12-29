@@ -250,7 +250,9 @@ func (h *HostAPI) RegisterHostModule(ctx context.Context, rt wazero.Runtime) err
 
 			var headers map[string]string
 			if headersRaw != "" {
-				json.Unmarshal([]byte(headersRaw), &headers)
+				if err := json.Unmarshal([]byte(headersRaw), &headers); err != nil {
+					return writeJSON(ctx, mod, map[string]string{"error": "invalid headers JSON: " + err.Error()})
+				}
 			}
 			status, respBody, err := h.HTTP.Do(method, url, headers, []byte(bodyRaw))
 

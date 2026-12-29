@@ -115,7 +115,9 @@ func (c *Client) baseInfo() map[string]string {
 // uint32 as a decimal string, base64-encoded.
 func randomWechatUIN() string {
 	var buf [4]byte
-	_, _ = rand.Read(buf[:])
+	if _, err := rand.Read(buf[:]); err != nil {
+		panic(fmt.Sprintf("wechat protocol: crypto/rand: %v", err))
+	}
 	val := binary.BigEndian.Uint32(buf[:])
 	return base64.StdEncoding.EncodeToString([]byte(strconv.FormatUint(uint64(val), 10)))
 }

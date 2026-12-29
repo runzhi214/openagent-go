@@ -270,6 +270,8 @@ func (m *Manager) BaseDir() string { return m.baseDir }
 
 func (m *Manager) genID() string {
 	var b [4]byte
-	rand.Read(b[:])
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(fmt.Sprintf("process: crypto/rand: %v", err))
+	}
 	return hex.EncodeToString(b[:])
 }
