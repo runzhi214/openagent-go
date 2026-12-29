@@ -102,13 +102,13 @@ func (stdExecutor) Exec(ctx context.Context, req ExecRequest) ExecResult {
 		wg.Wait()
 		return ExecResult{Err: err}
 	}
-	// Wait while the readers drain concurrently; then finish the reads
-	// BEFORE interpreting waitErr. os/exec documents: "It is thus
-	// incorrect to call Wait before all reads from the pipe have
-	// completed." The readers have been consuming since before Start, so
-	// the pipes never back up; waiting here just orders the outcome.
-	waitErr := cmd.Wait()
+	// Drain the output pipes BEFORE Wait: os/exec documents that it is
+	// incorrect to call Wait before all reads from the pipe have completed
+	// (Wait closes the pipes, which can discard output that a concurrent
+	// reader has not yet drained). The process exit closes the write ends,
+	// so these waits complete once the command (or timeout kill) finishes.
 	wg.Wait()
+	waitErr := cmd.Wait()
 
 	res := ExecResult{
 		Stdout: string(stdout),

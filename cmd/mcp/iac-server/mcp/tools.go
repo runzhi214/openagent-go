@@ -507,16 +507,17 @@ func (t *checkDriftTool) Execute(ctx context.Context, args json.RawMessage) *ope
 		// can consume directly to fix the drift. planFn is injected by tests;
 		// in production it is nil and we use the real iac.Client.
 		var plan *iac.Plan
+		var planErr error
 		if t.planFn != nil {
-			plan, err = t.planFn(ctx)
+			plan, planErr = t.planFn(ctx)
 		} else {
 			client, clientErr := iac.NewClient(ctx, dir, iacConfig(t.cfg.Cloud, t.cfg.DryRun, t.cfg.BinaryMirrors, t.cfg.ProviderMirrors))
 			if clientErr != nil {
 				return "", fmt.Errorf("check_drift: %w", clientErr)
 			}
-			plan, err = client.Plan(ctx)
+			plan, planErr = client.Plan(ctx)
 		}
-		if err != nil {
+		if planErr != nil {
 			// Refresh failed (deleted resources, perms, provider bugs, network).
 			// Persist check_failed so list_deployments surfaces it. A write
 			// failure here does not change the primary error (plan failed),
@@ -527,15 +528,15 @@ func (t *checkDriftTool) Execute(ctx context.Context, args json.RawMessage) *ope
 				DeploymentID: params.DeploymentID,
 				CheckedAt:    time.Now().UTC().Format(time.RFC3339),
 				Status:       agent.DriftCheckFailed,
-				Error:        err.Error(),
+				Error:        planErr.Error(),
 			}
 			if saveErr := agent.SaveDrift(dir, &failResult); saveErr != nil {
-				err = fmt.Errorf("%w (also failed to persist drift.json: %v)", err, saveErr)
+				planErr = fmt.Errorf("%w (also failed to persist drift.json: %v)", planErr, saveErr)
 			}
 			if ctx.Err() != nil {
-				return "", fmt.Errorf("check_drift: interrupted (ctx cancelled: %v) — terraform may have left a state lock; run troubleshoot_deployment before retrying: %w", ctx.Err(), err)
+				return "", fmt.Errorf("check_drift: interrupted (ctx cancelled: %v) — terraform may have left a state lock; run troubleshoot_deployment before retrying: %w", ctx.Err(), planErr)
 			}
-			return "", fmt.Errorf("check_drift: terraform plan (refresh) failed: %w", err)
+			return "", fmt.Errorf("check_drift: terraform plan (refresh) failed: %w", planErr)
 		}
 
 		// planFromJSON skips NoOp changes, so non-empty Changes means drift.
