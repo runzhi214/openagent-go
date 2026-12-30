@@ -233,6 +233,9 @@ func (t *WriteFile) Execute(ctx context.Context, args json.RawMessage) *openagen
 		if err != nil {
 			return openagent.ErrorResult(fmt.Errorf("write (append): %w", err), false, "")
 		}
+		if f == nil {
+			return openagent.ErrorResult(fmt.Errorf("write (append): nil file handle"), false, "")
+		}
 		n, writeErr := f.WriteString(params.Content)
 		closeErr := f.Close()
 		if writeErr != nil {

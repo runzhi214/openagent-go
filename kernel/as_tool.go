@@ -113,12 +113,9 @@ func nameSet(names []string) map[string]bool {
 // session-bound and would be nil in the child), narrowed to the allowlist
 // when one is configured.
 func filterChildTools(snapshot []openagent.Tool, subAgentNames, exclude map[string]bool, allowlist []string) []openagent.Tool {
-	var allow map[string]bool
-	if len(allowlist) > 0 {
-		allow = make(map[string]bool, len(allowlist))
-		for _, n := range allowlist {
-			allow[n] = true
-		}
+	allow := make(map[string]bool, len(allowlist))
+	for _, n := range allowlist {
+		allow[n] = true
 	}
 	out := make([]openagent.Tool, 0, len(snapshot))
 	for _, t := range snapshot {
@@ -126,7 +123,7 @@ func filterChildTools(snapshot []openagent.Tool, subAgentNames, exclude map[stri
 		if subAgentNames[n] || exclude[n] {
 			continue
 		}
-		if allow != nil {
+		if len(allow) > 0 {
 			if _, ok := allow[n]; !ok {
 				continue
 			}

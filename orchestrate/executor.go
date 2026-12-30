@@ -347,6 +347,9 @@ func (e *executor) executeStep(ctx context.Context, stepID string, state *PlanSt
 			cancel()
 		}
 
+		if result == nil && runErr == nil {
+			runErr = fmt.Errorf("runner returned nil result")
+		}
 		if runErr != nil {
 			sr.Status = StepStatusFailed
 			sr.Error = runErr.Error()
@@ -437,6 +440,7 @@ func (e *executor) runStepStreaming(ctx context.Context, runner agent.AgentRunne
 			return nil, evt.Error
 		case openagent.StreamAborted:
 			return nil, fmt.Errorf("step %q aborted: %w", stepID, evt.Error)
+		default:
 		}
 	}
 	if result == nil {

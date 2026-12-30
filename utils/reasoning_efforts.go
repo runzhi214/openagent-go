@@ -22,6 +22,7 @@ func ModelReasoningEfforts(modelID string) []string {
 	// ── GLM (Zhipu) ──
 	case has(lower, "glm-5.3-flash"):
 		return []string{"low", "high", "max"}
+	default:
 	}
 
 	return nil

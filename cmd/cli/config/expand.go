@@ -89,6 +89,9 @@ func ExpandBytes(data []byte) (expanded []byte, warnings []string) {
 	out.Grow(len(data)) // preallocate for efficiency
 	i := 0
 	for i < len(data) {
+		if i < 0 || i >= len(data) {
+			break
+		}
 		c := data[i]
 
 		// Track whether we are inside a JSON string literal. A backslash
@@ -208,6 +211,9 @@ func NormalizeRawRefs(data []byte) []byte {
 	inString := false
 	i := 0
 	for i < len(data) {
+		if i < 0 || i >= len(data) {
+			break
+		}
 		c := data[i]
 
 		// Respect JSON string escapes: \" (and any \x) is a two-byte run that
@@ -324,6 +330,9 @@ func DenormalizeRawRefs(data []byte) ([]byte, error) {
 	}
 	stack := []frame{{isObj: false, expectKey: false}} // top level
 	for i < len(data) {
+		if i < 0 || i >= len(data) {
+			break
+		}
 		c := data[i]
 
 		switch c {
@@ -364,6 +373,7 @@ func DenormalizeRawRefs(data []byte) ([]byte, error) {
 			out.WriteByte(c)
 			i++
 			continue
+		default:
 		}
 
 		// Pass through whitespace and non-string, non-structural tokens.
@@ -447,6 +457,7 @@ func rawTokenEnd(s []byte) int {
 				if depth == 0 {
 					return j + 1
 				}
+			default:
 			}
 		}
 		return 0 // no closing brace — not a complete token
@@ -513,6 +524,9 @@ func parseBraced(data []byte, start int, inString bool) (name, def string, hasDe
 	i := start
 	sepIdx := -1 // index of the ':' of the first ":-" at depth 1
 	for i < len(data) {
+		if i < 0 || i >= len(data) {
+			break
+		}
 		c := data[i]
 		// Respect JSON string escapes while scanning inside a string literal:
 		// \" (and any \x) is a two-byte sequence that must not be split, and
@@ -548,6 +562,7 @@ func parseBraced(data []byte, start int, inString bool) (name, def string, hasDe
 			if depth == 1 && sepIdx < 0 && i+1 < len(data) && data[i+1] == '-' {
 				sepIdx = i
 			}
+		default:
 		}
 		i++
 	}

@@ -26,7 +26,7 @@ func (rt *Runtime) callModel(ctx context.Context, req openagent.ChatCompletionRe
 		if attempt > 0 {
 			backoff := time.Duration(2<<uint(attempt-1)) * time.Second
 			var re *openagent.RetryableError
-			if errors.As(lastErr, &re) && re.RetryAfter > 0 {
+			if errors.As(lastErr, &re) && re != nil && re.RetryAfter > 0 {
 				backoff = re.RetryAfter
 			}
 			chSend(ctx, ch, openagent.StreamEvent{

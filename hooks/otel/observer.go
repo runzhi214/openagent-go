@@ -98,6 +98,7 @@ func (o *Observer) ObserveStage(ctx context.Context, event openagent.StageEvent)
 			span.SetStatus(codes.Error, event.Err.Error())
 			span.RecordError(event.Err)
 		}
+	default:
 	}
 }
 

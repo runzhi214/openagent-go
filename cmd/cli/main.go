@@ -309,6 +309,7 @@ func parseArgRule(rule string) cobra.PositionalArgs {
 				return cobra.RangeArgs(min, max)
 			}
 		}
+	default:
 	}
 	return cobra.ArbitraryArgs
 }
@@ -316,12 +317,6 @@ func parseArgRule(rule string) cobra.PositionalArgs {
 var rootCmd = &cobra.Command{
 	Use:   version.Name,
 	Short: "openagent CLI",
-}
-
-func init() {
-	// --cwd is a persistent flag so every subcommand (serve, run, tui)
-	// inherits it. When empty, os.Getwd() is used (backward compatible).
-	rootCmd.PersistentFlags().String("cwd", "", "Working directory (default: process cwd)")
 }
 
 // ── tui ──
@@ -522,6 +517,9 @@ func buildSettingsCmd() *cobra.Command {
 		Short: "Set a setting (dotted path, e.g. telemetry.endpoint)",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) < 2 {
+				return fmt.Errorf("settings set: need <key> <value>")
+			}
 			if err := config.SetSetting(args[0], args[1]); err != nil {
 				return fmt.Errorf("settings set: %w", err)
 			}
@@ -560,6 +558,9 @@ func buildSettingsCmd() *cobra.Command {
 		Short: "Append a value to an array setting (dotted path)",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) < 2 {
+				return fmt.Errorf("settings append: need <key> <value>")
+			}
 			if err := config.AppendSetting(args[0], args[1]); err != nil {
 				return fmt.Errorf("settings append: %w", err)
 			}
@@ -594,8 +595,7 @@ func buildSettingsCmd() *cobra.Command {
 				}
 			}
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "FAIL: %v\n", err)
-				os.Exit(1)
+				return fmt.Errorf("settings.json is invalid: %w", err)
 			}
 			fmt.Fprintln(os.Stderr, "OK: settings.json is valid")
 			return nil
@@ -634,6 +634,7 @@ func isOfflineCmd(args []string) bool {
 		switch a {
 		case "keyring", "export":
 			return true
+		default:
 		}
 		return false
 	}
@@ -764,6 +765,10 @@ var keyringDeleteCmd = &cobra.Command{
 }
 
 func init() {
+	// --cwd is a persistent flag so every subcommand (serve, run, tui)
+	// inherits it. When empty, os.Getwd() is used (backward compatible).
+	rootCmd.PersistentFlags().String("cwd", "", "Working directory (default: process cwd)")
+
 	keyringCmd.AddCommand(keyringSetCmd, keyringGetCmd, keyringDeleteCmd)
 
 	// Wire the build version into cobra's built-in --version path. We add

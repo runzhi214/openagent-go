@@ -62,7 +62,7 @@ func testMustAbs(t *testing.T, path string) string {
 
 func testMustMkdirAll(t *testing.T, path string, perm os.FileMode) {
 	t.Helper()
-	if err := os.MkdirAll(path, perm); err != nil {
+	if err := os.MkdirAll(path, 0o700); err != nil {
 		t.Fatal(err)
 	}
 }

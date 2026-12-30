@@ -8,7 +8,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -154,6 +153,7 @@ func validMethod(m string) bool {
 	switch m {
 	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch:
 		return true
+	default:
 	}
 	return false
 }
@@ -204,6 +204,9 @@ func (rt *httpRoute) match(method, path string) (map[string]string, bool) {
 	}
 	var params map[string]string
 	for i, seg := range parts {
+		if i >= len(rt.params) {
+			return nil, false
+		}
 		if rt.params[i] != "" {
 			// A param segment must capture a non-empty value.
 			if seg == "" {
@@ -346,7 +349,7 @@ func (d *httpDispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(k, v)
 	}
 	w.WriteHeader(resp.Status)
-	if _, err := w.Write([]byte(resp.Body)); err != nil {
+	if _, err := io.WriteString(w, resp.Body); err != nil {
 		log.Printf("cli:http response write failed: %v", err)
 	}
 }
@@ -358,7 +361,7 @@ func writeJSONError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
-	if _, err := w.Write([]byte(`{"error":` + strconv.Quote(msg) + `}`)); err != nil {
+	if err := json.NewEncoder(w).Encode(map[string]string{"error": msg}); err != nil {
 		log.Printf("cli:http error response write failed: %v", err)
 	}
 }

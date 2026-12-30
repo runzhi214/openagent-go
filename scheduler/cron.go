@@ -58,6 +58,9 @@ func Parse(expr string) (*Schedule, error) {
 	s := &Schedule{}
 	masks := []*uint64{&s.minute, &s.hour, &s.dom, &s.month, &s.dow}
 	for i, field := range fields {
+		if i >= len(masks) || i >= len(fieldLimits) {
+			return nil, fmt.Errorf("cron: internal field table out of range")
+		}
 		mask, star, err := parseField(field, fieldLimits[i][0], fieldLimits[i][1])
 		if err != nil {
 			return nil, fmt.Errorf("cron: field %d (%q): %w", i+1, field, err)
@@ -68,6 +71,7 @@ func Parse(expr string) (*Schedule, error) {
 			s.domStar = star
 		case fieldDOW:
 			s.dowStar = star
+		default:
 		}
 	}
 	if s.dom == 0 || s.month == 0 || s.dow == 0 {

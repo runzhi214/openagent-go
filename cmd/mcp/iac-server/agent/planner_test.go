@@ -30,17 +30,17 @@ func (stubCloud) ProviderSource() string                               { return 
 func TestEstimateCost_StateGate(t *testing.T) {
 	workDir := t.TempDir()
 	deploymentsDir := filepath.Join(workDir, "deployments")
-	if err := os.MkdirAll(deploymentsDir, 0755); err != nil {
+	if err := os.MkdirAll(deploymentsDir, 0700); err != nil {
 		t.Fatal(err)
 	}
 	depDir := filepath.Join(deploymentsDir, "d-001")
-	if err := os.MkdirAll(depDir, 0755); err != nil {
+	if err := os.MkdirAll(depDir, 0700); err != nil {
 		t.Fatal(err)
 	}
 	// dag is "specified" with all specs filled — passes nodeSpecsFilled but
 	// NOT the DagPlanned state gate.
 	dagJSON := `{"version":1,"deployment_id":"d-001","status":"specified","nodes":[{"id":"a","type":"t","name":"a","spec":{"flavor":"s6.large.2"}}]}`
-	if err := os.WriteFile(filepath.Join(depDir, "dag.json"), []byte(dagJSON), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(depDir, "dag.json"), []byte(dagJSON), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -75,20 +75,20 @@ func TestGeneratePlanRollback_BestEffortBoth(t *testing.T) {
 
 	// Seed: dag.json with status=cost_estimated, and a stale cost.json.
 	dagJSON := `{"version":1,"deployment_id":"d-rollback","status":"cost_estimated","nodes":[{"id":"a","type":"t","name":"a"}]}`
-	if err := os.WriteFile(filepath.Join(dir, "dag.json"), []byte(dagJSON), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "dag.json"), []byte(dagJSON), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "cost.json"), []byte(`{"monthly":80}`), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "cost.json"), []byte(`{"monthly":80}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 
 	// Make the dir read-only so atomicWrite (os.WriteFile to dag.json.tmp) fails
 	// AND os.Remove(cost.json) fails — both operations fail.
-	if err := os.Chmod(dir, 0555); err != nil {
+	if err := os.Chmod(dir, 0500); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		if chmodErr := os.Chmod(dir, 0755); chmodErr != nil {
+		if chmodErr := os.Chmod(dir, 0700); chmodErr != nil {
 			t.Logf("restore temp dir perms: %v", chmodErr)
 		}
 	}() // restore so t.TempDir cleanup works
@@ -122,7 +122,7 @@ func TestGeneratePlanRollback_BestEffortBoth(t *testing.T) {
 	// Restore write permission and verify cost.json is still there (both failed,
 	// so nothing changed) — then run the rollback again with write permission to
 	// confirm it succeeds and cost.json is removed.
-	if err := os.Chmod(dir, 0755); err != nil {
+	if err := os.Chmod(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
 	saveErr = saveDag(dir, dag)
@@ -165,10 +165,10 @@ func TestGeneratePlanRollback_SaveFailsInvalidateSucceeds(t *testing.T) {
 
 	// Seed: dag.json (cost_estimated) + cost.json (stale).
 	dagJSON := `{"version":1,"deployment_id":"d-split","status":"cost_estimated","nodes":[{"id":"a","type":"t","name":"a"}]}`
-	if err := os.WriteFile(filepath.Join(dir, "dag.json"), []byte(dagJSON), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "dag.json"), []byte(dagJSON), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "cost.json"), []byte(`{"monthly":80}`), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "cost.json"), []byte(`{"monthly":80}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 

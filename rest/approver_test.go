@@ -12,7 +12,9 @@ import (
 // scriptedSubmit answers the approval request with the given action.
 func scriptedSubmit(action string) func(openagent.ToolCall, chan approveResponse) {
 	return func(_ openagent.ToolCall, resp chan approveResponse) {
-		resp <- approveResponse{action: action, reason: "user"}
+		if resp != nil {
+			resp <- approveResponse{action: action, reason: "user"}
+		}
 	}
 }
 

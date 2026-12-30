@@ -40,6 +40,9 @@ func runChild(ctx context.Context, cfg *agent.Agent, deps Deps, session openagen
 
 	var output strings.Builder
 	subCh := sub.RunStream(ctx, child, openagent.UserMessage(task))
+	if subCh == nil {
+		return "", fmt.Errorf("sub-agent %s: nil stream channel", cfg.Name)
+	}
 	for {
 		select {
 		case ev, ok := <-subCh:
@@ -70,6 +73,7 @@ func runChild(ctx context.Context, cfg *agent.Agent, deps Deps, session openagen
 					return ev.Result.FinalOutput, nil
 				}
 				return output.String(), nil
+			default:
 			}
 		case <-ctx.Done():
 			// Cancellation is an error, not a successful partial answer.

@@ -590,6 +590,7 @@ func (s *Session) startReader(ctx context.Context) {
 				}
 				close(call.done)
 			}
+		default:
 		}
 	}
 }
@@ -746,6 +747,7 @@ func (s *Session) dispatchNotif(method string, params json.RawMessage) {
 		s.dispatchSessionUpdate(params)
 	case "$/cancel_request":
 		s.handleCancelRequestNotif(params)
+	default:
 	}
 }
 
@@ -837,5 +839,6 @@ func (s *Session) dispatchSessionUpdate(params json.RawMessage) {
 		h.OnSessionInfo(title, u.Meta)
 	case "mcp_servers_update":
 		h.OnMcpServers(u.McpServers)
+	default:
 	}
 }

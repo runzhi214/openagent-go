@@ -333,7 +333,7 @@ type HwParams struct {
 // error message. Non-url.Error errors pass through unchanged.
 func scrubURLError(err error) error {
 	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
+	if errors.As(err, &urlErr) && urlErr != nil {
 		urlErr.URL = utils.ScrubURL(urlErr.URL)
 		return urlErr
 	}

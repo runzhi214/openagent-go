@@ -235,7 +235,7 @@ func (h *OrchestrateHandler) handleGetPlan(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(def)
+	writeJSONResponse(w, def)
 }
 
 // ── Update plan (user edits) ──
@@ -259,7 +259,7 @@ func (h *OrchestrateHandler) handleUpdatePlan(w http.ResponseWriter, r *http.Req
 	if err := orchestrate.Validate(&def, agentNames); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		writeJSONResponse(w, map[string]string{"error": err.Error()})
 		return
 	}
 	// Enforce max steps (same as orchestrate.DefaultPlanConfig().MaxSteps).
@@ -267,7 +267,7 @@ func (h *OrchestrateHandler) handleUpdatePlan(w http.ResponseWriter, r *http.Req
 	if len(def.Steps) > maxSteps {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{"error": fmt.Sprintf("plan has %d steps, max is %d", len(def.Steps), maxSteps)})
+		writeJSONResponse(w, map[string]string{"error": fmt.Sprintf("plan has %d steps, max is %d", len(def.Steps), maxSteps)})
 		return
 	}
 
@@ -281,7 +281,7 @@ func (h *OrchestrateHandler) handleUpdatePlan(w http.ResponseWriter, r *http.Req
 	s.mu.Unlock()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(def)
+	writeJSONResponse(w, def)
 }
 
 // ── Execute plan (trigger only, returns 202) ──
@@ -387,6 +387,7 @@ func (h *OrchestrateHandler) handleExecute(w http.ResponseWriter, r *http.Reques
 					state.Steps = def.Steps
 					state.ReplanCount++
 					state.UpdatedAt = time.Now()
+				default:
 				}
 			case <-ctx.Done():
 				h.sm.Bus().Publish(id, SSEEvent{Type: "plan_cancelled"})
@@ -397,7 +398,7 @@ func (h *OrchestrateHandler) handleExecute(w http.ResponseWriter, r *http.Reques
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
-	json.NewEncoder(w).Encode(map[string]string{"status": "started"})
+	writeJSONResponse(w, map[string]string{"status": "started"})
 }
 
 // ── Events (SSE stream, EventSource-compatible GET) ──
@@ -459,7 +460,7 @@ func (h *OrchestrateHandler) handleCancel(w http.ResponseWriter, r *http.Request
 	h.sm.Bus().Publish(id, SSEEvent{Type: "plan_cancelled"})
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "cancelled"})
+	writeJSONResponse(w, map[string]string{"status": "cancelled"})
 }
 
 // ── Manual retry / replan (when AutoReplan is false) ──
@@ -506,7 +507,7 @@ func (h *OrchestrateHandler) handleStepRetry(w http.ResponseWriter, r *http.Requ
 	retryCh <- orchestrate.RetryAction{Action: "retry", StepID: stepID}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "retrying"})
+	writeJSONResponse(w, map[string]string{"status": "retrying"})
 }
 
 // handleReplan regenerates the affected subtree of a failed plan incorporating user feedback.
@@ -579,7 +580,7 @@ func (h *OrchestrateHandler) handleReplan(w http.ResponseWriter, r *http.Request
 	retryCh <- orchestrate.RetryAction{Action: "replan", NewDef: newDef}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "replanned"})
+	writeJSONResponse(w, map[string]string{"status": "replanned"})
 }
 
 // ── Tool approval during plan execution ──

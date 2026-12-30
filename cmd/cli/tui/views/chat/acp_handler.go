@@ -129,6 +129,7 @@ func (h *acpEventHandler) OnToolCall(tc openacp.ToolCallUpdate) {
 		msg.status = toolDone
 	case "failed":
 		msg.status = toolFailed
+	default:
 	}
 	if b, err := json.Marshal(tc.RawInput); err == nil && string(b) != "null" {
 		msg.input = utils.SanitizeControl(string(b))

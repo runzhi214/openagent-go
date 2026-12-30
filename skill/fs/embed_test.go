@@ -15,11 +15,11 @@ import (
 func writeDiskSkill(t *testing.T, root, name, desc, body string) {
 	t.Helper()
 	dir := filepath.Join(root, name)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	md := "---\nname: " + name + "\ndescription: " + desc + "\n---\n" + body
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(md), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(md), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

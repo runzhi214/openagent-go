@@ -127,7 +127,7 @@ func TestLoadDag_MissingFile(t *testing.T) {
 
 func TestLoadDag_BadJSON(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "dag.json"), []byte("{not json"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "dag.json"), []byte("{not json"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	_, err := loadDag(dir)
@@ -393,7 +393,7 @@ func TestSaveDrift_DriftStatusOf(t *testing.T) {
 func TestDriftStatusOf_UnreadableReturnsEmpty(t *testing.T) {
 	dir := t.TempDir()
 	// Write invalid JSON — DriftStatusOf returns "" on parse error.
-	if err := os.WriteFile(filepath.Join(dir, "drift.json"), []byte("not json"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "drift.json"), []byte("not json"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if s := DriftStatusOf(dir); s != "" {

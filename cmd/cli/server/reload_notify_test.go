@@ -54,7 +54,7 @@ func newReloadTestServer(t *testing.T, settingsPath string, withSession bool) (*
 func writeSettings(t *testing.T, raw string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := os.WriteFile(path, []byte(raw), 0644); err != nil {
+	if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
 		t.Fatalf("write settings: %v", err)
 	}
 	return path

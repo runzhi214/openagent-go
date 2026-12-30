@@ -317,6 +317,7 @@ func (m *Model) toRetryableError(err error) error {
 				}
 			}
 			return m.decorateAPIError(re)
+		default:
 		}
 		return m.decorateAPIError(fmt.Errorf("chat completion: %w", err))
 	}

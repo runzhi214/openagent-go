@@ -828,7 +828,7 @@ func deriveSessionID(seed, conversationID string) string {
 // isNotFound reports whether err is an OpenViking 404 / NOT_FOUND.
 func isNotFound(err error) bool {
 	var ae *apiError
-	if errors.As(err, &ae) {
+	if errors.As(err, &ae) && ae != nil {
 		return ae.StatusCode == 404 || ae.Code == "NOT_FOUND"
 	}
 	return false
@@ -837,7 +837,7 @@ func isNotFound(err error) bool {
 // isAlreadyExists reports whether err is an OpenViking 409 / ALREADY_EXISTS.
 func isAlreadyExists(err error) bool {
 	var ae *apiError
-	if errors.As(err, &ae) {
+	if errors.As(err, &ae) && ae != nil {
 		return ae.StatusCode == 409 || ae.Code == "ALREADY_EXISTS"
 	}
 	return false

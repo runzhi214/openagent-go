@@ -77,6 +77,7 @@ func cftPlatform() string {
 		return "win64"
 	case "windows/386":
 		return "win32"
+	default:
 	}
 	return ""
 }
@@ -97,6 +98,7 @@ func cftExecutableRelPath() string {
 		return filepath.Join("chrome-linux64", "chrome")
 	case "windows":
 		return filepath.Join("chrome-win64", "chrome.exe")
+	default:
 	}
 	return "chrome"
 }
@@ -172,6 +174,7 @@ func findSystemChrome() string {
 			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Google", "Chrome", "Application", "chrome.exe"),
 			filepath.Join(os.Getenv("LocalAppData"), "Google", "Chrome", "Application", "chrome.exe"),
 		}
+	default:
 	}
 	for _, c := range candidates {
 		if c == "" {

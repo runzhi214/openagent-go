@@ -172,6 +172,7 @@ func platCode() int {
 		return 2
 	case "linux":
 		return 3
+	default:
 	}
 	return 0
 }

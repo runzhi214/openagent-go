@@ -151,6 +151,7 @@ func matchesRule(rule Rule, call openagent.ToolCall) bool {
 			matched = strings.HasSuffix(call.Function.Name, strings.TrimPrefix(p, "*"))
 		case strings.HasSuffix(p, "*"):
 			matched = strings.HasPrefix(call.Function.Name, strings.TrimSuffix(p, "*"))
+		default:
 		}
 	}
 	if !matched {

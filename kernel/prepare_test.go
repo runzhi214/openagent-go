@@ -54,6 +54,9 @@ func TestEnsureValidWorkingSet_AssistantStartPrependsUser(t *testing.T) {
 	if !got[0].Transient {
 		t.Fatalf("expected prepended user Transient=true")
 	}
+	if len(got) < 3 {
+		t.Fatalf("expected at least 3 messages, got %d", len(got))
+	}
 	if got[1].Role != openagent.RoleAssistant {
 		t.Fatalf("expected second msg RoleAssistant, got %s", got[1].Role)
 	}

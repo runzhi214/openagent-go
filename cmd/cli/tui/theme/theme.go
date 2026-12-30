@@ -166,6 +166,7 @@ func ApplyOverrides(overrides map[string]string) {
 		case "logo_color":
 			LogoColor = c
 			logoSet = true
+		default:
 		}
 	}
 	// If logo_color wasn't explicitly set, re-bind it to the (possibly

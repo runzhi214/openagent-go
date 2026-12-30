@@ -51,6 +51,7 @@ func (e *ExecutionRuntime) builtinDef(name string) openagent.FunctionDefinition 
 		return builtinReloadSkillsDef
 	case "recall":
 		return builtinRecallDef
+	default:
 	}
 	return openagent.FunctionDefinition{}
 }
@@ -64,6 +65,7 @@ func (e *ExecutionRuntime) builtinHandler(name string) BuiltinHandler {
 		return e.executeReloadSkills
 	case "recall":
 		return e.executeRecall
+	default:
 	}
 	return nil
 }

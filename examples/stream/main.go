@@ -95,6 +95,7 @@ func main() {
 		case openagent.StreamError:
 			fmt.Fprintf(os.Stderr, "\nERROR: %v\n", event.Error)
 			os.Exit(1)
+		default:
 		}
 	}
 }

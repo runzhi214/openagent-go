@@ -31,6 +31,9 @@ func TestBuildPromptStaticFirstDynamicLast(t *testing.T) {
 		t.Fatalf("message count = %d, want %d: %+v", len(msgs), len(want), msgs)
 	}
 	for i, w := range want {
+		if i >= len(msgs) || i >= len(want) {
+			t.Fatalf("index %d out of range", i)
+		}
 		if msgs[i].Role != w.role || msgs[i].Content != w.content {
 			t.Errorf("msgs[%d] = (%s, %q), want (%s, %q)", i, msgs[i].Role, msgs[i].Content, w.role, w.content)
 		}

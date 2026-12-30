@@ -15,13 +15,13 @@ func TestFolderSHA256_CrossLanguageConsistency(t *testing.T) {
 	// expected SHA-256 by hand.
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "my-skill")
-	if err := os.MkdirAll(filepath.Join(skillDir, "references"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(skillDir, "references"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("hello"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("hello"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir, "references", "guide.md"), []byte("world"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir, "references", "guide.md"), []byte("world"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -36,13 +36,13 @@ func TestFolderSHA256_CrossLanguageConsistency(t *testing.T) {
 	// Verify the same content at a different parent path yields the same SHA-256.
 	dir2 := t.TempDir()
 	skillDir2 := filepath.Join(dir2, "my-skill")
-	if err := os.MkdirAll(filepath.Join(skillDir2, "references"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(skillDir2, "references"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir2, "SKILL.md"), []byte("hello"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir2, "SKILL.md"), []byte("hello"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir2, "references", "guide.md"), []byte("world"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir2, "references", "guide.md"), []byte("world"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -60,10 +60,10 @@ func TestFolderSHA256_CrossLanguageConsistency(t *testing.T) {
 func TestFolderSHA256_DirNameMatters(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "name-a")
-	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+	if err := os.MkdirAll(skillDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -85,10 +85,10 @@ func TestFolderSHA256_DirNameMatters(t *testing.T) {
 func TestFolderSHA256_ContentChange(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "my-skill")
-	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+	if err := os.MkdirAll(skillDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("v1"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("v1"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +97,7 @@ func TestFolderSHA256_ContentChange(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("v2"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("v2"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h2, err := FolderSHA256(skillDir, "my-skill")
@@ -113,7 +113,7 @@ func TestFolderSHA256_ContentChange(t *testing.T) {
 func TestFolderSHA256_EmptyDir(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "empty")
-	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+	if err := os.MkdirAll(skillDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	got, err := FolderSHA256(skillDir, "empty")
@@ -139,15 +139,15 @@ func TestFolderSHA256_NonexistentDir(t *testing.T) {
 func TestFolderSHA256_SkipsSymlinks(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "my-skill")
-	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+	if err := os.MkdirAll(skillDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// Create a symlink-to-dir inside the skill dir.
 	target := filepath.Join(dir, "target")
-	if err := os.MkdirAll(target, 0o755); err != nil {
+	if err := os.MkdirAll(target, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(target, filepath.Join(skillDir, "linkdir")); err != nil {
@@ -166,10 +166,10 @@ func TestFolderSHA256_SkipsSymlinks(t *testing.T) {
 	// SHA-256 should equal the same tree without the symlink.
 	dir2 := t.TempDir()
 	skillDir2 := filepath.Join(dir2, "my-skill")
-	if err := os.MkdirAll(skillDir2, 0o755); err != nil {
+	if err := os.MkdirAll(skillDir2, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(skillDir2, "SKILL.md"), []byte("x"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(skillDir2, "SKILL.md"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got2, err := FolderSHA256(skillDir2, "my-skill")

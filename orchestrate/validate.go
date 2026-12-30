@@ -109,6 +109,9 @@ func Validate(def *PlanDef, agentNames map[string]bool) error {
 
 	sorted := make([]string, 0, len(def.Steps))
 	for len(queue) > 0 {
+		if len(queue) == 0 {
+			break
+		}
 		node := queue[0]
 		queue = queue[1:]
 		sorted = append(sorted, node)

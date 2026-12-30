@@ -145,6 +145,7 @@ func (m *WechatManager) ConnectAsync(onQR func(url string, expireIn int), onScan
 		// QR cache expired — the old registration is stale (the server
 		// hasn't returned "expired" yet). Cancel it and start fresh.
 		m.Disconnect()
+	default:
 	}
 
 	// Retry-windowed for the same reason as feishu: a disconnect that
@@ -494,6 +495,7 @@ func wechatMessageHandler(cfg *agent.Agent, deps kernel.Deps, ch *wechat.Channel
 					if evt.Error != nil {
 						b.WriteString("\n[error: " + evt.Error.Error() + "]")
 					}
+				default:
 				}
 			}
 			// Send the final answer once. The reply func resolves media

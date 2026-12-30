@@ -336,6 +336,9 @@ func TestCheckEnumsMapOrderDeterministic(t *testing.T) {
 	if len(first) < 3 {
 		t.Fatalf("expected 3 violations, got %d: %v", len(first), first)
 	}
+	if len(first) < 3 {
+		t.Fatalf("expected at least 3 violations, got %d", len(first))
+	}
 	if !containsStr(first[0], "alpha") || !containsStr(first[1], "beta") || !containsStr(first[2], "gamma") {
 		t.Errorf("expected alpha/beta/gamma order, got %v", first)
 	}

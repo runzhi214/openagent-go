@@ -84,7 +84,7 @@ func TestTUPreview(t *testing.T) {
 	view := m.View().Content
 	// Write the rendered screen to a file rather than stdout so a tu session
 	// can display exactly the TUI frame without go-test log lines around it.
-	if err := os.WriteFile("/tmp/tu_preview.ansi", []byte(view), 0o644); err != nil {
+	if err := os.WriteFile("/tmp/tu_preview.ansi", []byte(view), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(view, "┃") {

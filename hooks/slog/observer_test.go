@@ -78,6 +78,9 @@ func TestObserveDecision_LevelByOutcome(t *testing.T) {
 		t.Fatalf("got %d records, want %d (one per outcome)", len(recs), len(cases))
 	}
 	for i, c := range cases {
+		if i >= len(recs) {
+			t.Fatalf("missing record %d", i)
+		}
 		got, _ := recs[i]["level"].(string)
 		if got != c.want {
 			t.Errorf("outcome %q: level = %q, want %q", c.outcome, got, c.want)

@@ -34,6 +34,7 @@ func TestQRFlow(t *testing.T) {
 				"status":   "success",
 				"bot_info": map[string]any{"botid": "bot-1", "secret": "sec-1"},
 			}})
+		default:
 		}
 	}))
 	defer srv.Close()

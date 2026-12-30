@@ -108,7 +108,7 @@ func (c *Channel) Start(ctx context.Context, handler channel.MessageHandler) err
 				return nil
 			}
 			var apiErr *protocol.APIError
-			if errors.As(err, &apiErr) && apiErr.IsSessionExpired() {
+			if errors.As(err, &apiErr) && apiErr != nil && apiErr.IsSessionExpired() {
 				return ErrSessionExpired
 			}
 			if ready {
@@ -223,6 +223,7 @@ func (c *Channel) renderText(ctx context.Context, wire *protocol.WireMessage) st
 			// would stall the long-poll loop for seconds-to-minutes.
 			// Marker only; the agent cannot consume video anyway.
 			parts = append(parts, "[video]")
+		default:
 		}
 	}
 	return strings.Join(parts, "\n")
@@ -371,6 +372,7 @@ func (c *Channel) buildMediaItem(ctx context.Context, kind, path string, data []
 			"file_name": filepath.Base(path),
 			"len":       strconv.Itoa(len(data)),
 		}}, nil
+	default:
 	}
 	return nil, fmt.Errorf("unknown media kind %q", kind)
 }

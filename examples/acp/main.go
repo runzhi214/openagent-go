@@ -141,6 +141,7 @@ func (p *eventPrinter) OnToolCall(tc openacp.ToolCallUpdate) {
 		fmt.Printf("  tool_result [%s]: %v\n", tc.ToolCallID, tc.RawOutput)
 	case "failed":
 		fmt.Printf("  tool_failed [%s]: %v\n", tc.ToolCallID, tc.RawOutput)
+	default:
 	}
 }
 func (p *eventPrinter) OnPlan(plan openacp.Plan)                                  {}

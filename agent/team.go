@@ -493,6 +493,9 @@ func (tr *teamRunner) run(ctx context.Context, session openagent.Session, input 
 			}
 			return nil, fmt.Errorf("agent %q: %w", tr.currentName, runErr)
 		}
+		if result == nil {
+			return nil, fmt.Errorf("agent %q: runner returned nil result", tr.currentName)
+		}
 
 		tr.totalTurns += result.TurnCount
 		tr.totalUsage.PromptTokens += result.Usage.PromptTokens
@@ -688,6 +691,7 @@ func (tr *teamRunner) runAgentStreaming(ctx context.Context, runner AgentRunner,
 
 		case openagent.StreamAborted:
 			return nil, fmt.Errorf("agent %q aborted: %w", tr.currentName, evt.Error)
+		default:
 		}
 	}
 	if result == nil {

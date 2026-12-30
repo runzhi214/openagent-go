@@ -138,6 +138,9 @@ func TestElicitationWireRoundtrip(t *testing.T) {
 	// Read the elicitation/create request the handler fired.
 	var elicit map[string]any
 	deadline := time.After(5 * time.Second)
+	if deadline == nil {
+		t.Fatal("nil deadline channel")
+	}
 	gotCh := make(chan map[string]any, 1)
 	go func() {
 		for sc.Scan() {
@@ -276,6 +279,9 @@ func TestUnknownAgentClientMethodRejected(t *testing.T) {
 	sc := bufio.NewScanner(clientInR)
 	var resp map[string]any
 	deadline := time.After(5 * time.Second)
+	if deadline == nil {
+		t.Fatal("nil deadline channel")
+	}
 	respCh := make(chan map[string]any, 1)
 	go func() {
 		for sc.Scan() {

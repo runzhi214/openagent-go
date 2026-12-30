@@ -82,6 +82,7 @@ func (o *Observer) ObserveDecision(ctx context.Context, ev openagent.DecisionEve
 		level = slog.LevelWarn
 	case openagent.OutcomeDeny, openagent.OutcomeAsk:
 		level = slog.LevelInfo
+	default:
 	}
 	attrs := []any{
 		"layer", ev.Layer,

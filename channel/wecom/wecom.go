@@ -182,7 +182,9 @@ func (c *Channel) runOnce(ctx context.Context, handler channel.MessageHandler, e
 			if ch, ok := c.pending[peek.Headers.ReqID]; ok {
 				delete(c.pending, peek.Headers.ReqID)
 				c.pendingMu.Unlock()
-				ch <- peek
+				if ch != nil {
+					ch <- peek
+				}
 				continue
 			}
 			c.pendingMu.Unlock()

@@ -80,6 +80,13 @@ type Handler struct {
 }
 
 // NewHandler creates a Handler from an agent config and runtime deps.
+
+func writeJSONResponse(w http.ResponseWriter, v any) {
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		slog.Debug("rest: encode JSON response failed", "error", err)
+	}
+}
+
 func NewHandler(cfg *agent.Agent, deps kernel.Deps) *Handler {
 	h := &Handler{
 		defaultModel:    cfg.Model,
@@ -707,7 +714,7 @@ func handleApproveShared[E sessionEntry](sm *sessionManager[E], w http.ResponseW
 	p.respond <- resp
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": resp.reason})
+	writeJSONResponse(w, map[string]string{"status": resp.reason})
 }
 
 // ── Models ──
@@ -719,7 +726,7 @@ func (h *Handler) handleListModels(w http.ResponseWriter, r *http.Request) {
 	h.modelsMu.RUnlock()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"models": models})
+	writeJSONResponse(w, map[string]any{"models": models})
 }
 
 // ── Factory ──

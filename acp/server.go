@@ -184,6 +184,7 @@ func (s *AgentServer) defaultMode() string {
 	switch s.DefaultMode {
 	case "auto", "semi-auto", "manual", "plan":
 		return s.DefaultMode
+	default:
 	}
 	return "semi-auto"
 }
@@ -1308,6 +1309,9 @@ func (s *AgentServer) loadSessionState(ctx context.Context, sessionID string) (m
 // map is mutated in place before the session is published, so no locking
 // is needed.
 func (s *AgentServer) sanitizeSessionModelConfig(sid openacp.SessionId, config map[openacp.SessionConfigId]any) {
+	if config == nil {
+		return
+	}
 	key, ok := config["model"].(string)
 	if !ok || key == "" {
 		return
@@ -1873,7 +1877,8 @@ func (s *AgentServer) replayHistory(ctx context.Context, sid openacp.SessionId, 
 			}, meta)
 
 		case openagent.RoleSystem:
-			// System messages are not rendered to clients; skip.
+		// System messages are not rendered to clients; skip.
+		default:
 		}
 	}
 }
@@ -2813,6 +2818,7 @@ func (s *AgentServer) OnPrompt(ctx context.Context, req openacp.PromptRequest, s
 
 		case openagent.StreamAborted:
 			return &openacp.PromptResponse{StopReason: openacp.StopReasonCancelled, Meta: map[string]any{"mode": ss.Mode()}}, nil
+		default:
 		}
 	}
 

@@ -231,6 +231,9 @@ func (rt *Runtime) run(ctx context.Context, session openagent.Session, prefix []
 			}
 		}
 
+		if ac == nil {
+			ac = &ctxpkg.AgentContext{}
+		}
 		// Keep the AgentContext in sync with the growing working set.
 		ac.Messages = workingMessages
 

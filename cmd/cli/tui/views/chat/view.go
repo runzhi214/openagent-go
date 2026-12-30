@@ -206,6 +206,7 @@ func (m *Model) renderSplitPane(h int) string {
 			mark = "[✓]"
 		case "in_progress":
 			mark = "[▶]"
+		default:
 		}
 		b.WriteString("\n" + mark + " " + utils.TruncateByWidth(e.Content, max(4, w-4)))
 	}
@@ -432,6 +433,7 @@ func (m *Model) renderPlanList(background lipgloss.Style, width int) string {
 		case "in_progress":
 			mark = "[▶]"
 			fg = theme.Primary
+		default:
 		}
 		body := utils.TruncateByWidth(e.Content, max(0, width-4))
 		rows = append(rows, background.Width(width).Foreground(fg).Render(mark+" "+body))
@@ -999,6 +1001,9 @@ func (m *Model) renderSlashPanel() string {
 	}
 	var rows []string
 	for i := first; i < last; i++ {
+		if i < 0 || i >= len(cmds) {
+			break
+		}
 		pc := cmds[i]
 		selected := i == panelIdx
 		// The selected row is a full-width peach block (CommandActive, the
@@ -1169,6 +1174,7 @@ func relativeTime(now time.Time, rfc3339 string) string {
 		return fmt.Sprintf("%dh ago", int(d.Hours()))
 	case d < 7*24*time.Hour:
 		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+	default:
 	}
 	return t.Format("2006-01-02")
 }

@@ -253,6 +253,7 @@ func (c *Compressor) buildSummarizePrompt(messages []openagent.Message, prev *op
 			}
 		case openagent.RoleSystem:
 			b.WriteString("System: ")
+		default:
 		}
 		b.WriteString(truncateContent(m.Content, 300))
 		b.WriteString("\n")

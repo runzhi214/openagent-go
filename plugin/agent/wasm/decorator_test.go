@@ -98,6 +98,9 @@ func newFakeHostModule(rule func(input map[string]any) (string, error)) *fakeMod
 		return nil, nil
 	}}
 	fm.fns["on_api_error"] = &fakeFunction{fn: func(ctx context.Context, params []uint64) ([]uint64, error) {
+		if len(params) < 2 {
+			return nil, errors.New("on_api_error: params too short")
+		}
 		ptr, length := uint32(params[0]), uint32(params[1])
 		data, ok := mem.Read(ptr, length)
 		if !ok {

@@ -68,8 +68,7 @@ func (t *pptxWriteTool) Execute(ctx context.Context, args json.RawMessage) *open
 	}
 
 	// Resolve Node.js.
-	nodePath, err := exec.LookPath("node")
-	if err != nil {
+	if _, err := exec.LookPath("node"); err != nil {
 		return officeToolError("pptx_write", "Node.js was not found; install Node.js (v18+) to enable PowerPoint generation, then retry")
 	}
 
@@ -118,7 +117,7 @@ func (t *pptxWriteTool) Execute(ctx context.Context, args json.RawMessage) *open
 		scriptPath = scriptFile.Name()
 		tempScriptCleanup = func() { cleanupRemove(scriptPath) }
 		if _, err := scriptFile.WriteString(p.Script); err != nil {
-			scriptFile.Close()
+			cleanupClose(scriptFile)
 			tempScriptCleanup()
 			return officeToolError("pptx_write", fmt.Sprintf("failed to write build script: %s", err.Error()))
 		}
@@ -157,7 +156,7 @@ func (t *pptxWriteTool) Execute(ctx context.Context, args json.RawMessage) *open
 	}
 	defer os.Remove(specFile.Name())
 	if err := json.NewEncoder(specFile).Encode(spec); err != nil {
-		specFile.Close()
+		cleanupClose(specFile)
 		return officeToolError("pptx_write", fmt.Sprintf("failed to write spec: %s", err.Error()))
 	}
 	if err := specFile.Close(); err != nil {
@@ -166,7 +165,7 @@ func (t *pptxWriteTool) Execute(ctx context.Context, args json.RawMessage) *open
 
 	// Run the Node worker.
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, nodePath)
+	cmd := exec.CommandContext(ctx, "node")
 	cmd.Args = append(cmd.Args, bundlePath, specFile.Name())
 	cmd.Stderr = &stderr
 	stdout, err := cmd.Output()
@@ -223,7 +222,7 @@ func extractPptxWorkerBundle() (string, error) {
 		return "", fmt.Errorf("create temp worker file: %w", err)
 	}
 	if _, err := f.Write(data); err != nil {
-		f.Close()
+		cleanupClose(f)
 		cleanupRemove(f.Name())
 		return "", fmt.Errorf("write temp worker: %w", err)
 	}

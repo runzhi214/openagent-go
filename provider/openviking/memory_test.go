@@ -577,7 +577,7 @@ func TestStore_RoleUserAndNoPeerID(t *testing.T) {
 	})
 	mem := NewMemory(client)
 
-	err := mem.Store(context.Background(), ctxpkg.ContextScope{UserID: "alice@example.com", SessionID: "conv-1"},
+	err := mem.Store(context.Background(), ctxpkg.ContextScope{UserID: "alice", SessionID: "conv-1"},
 		ctxpkg.MemoryItem{Content: "prefers terraform"})
 	if err != nil {
 		t.Fatal(err)

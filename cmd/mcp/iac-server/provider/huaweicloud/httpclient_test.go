@@ -5,20 +5,18 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
 	openagent "github.com/yusheng-g/openagent-go"
 )
 
-// TestMain supplies the build-time host-suffix allowlist when tests run
-// without build.sh (go test does not apply -ldflags -X).
-func TestMain(m *testing.M) {
+// init supplies the build-time host-suffix allowlist when tests run without
+// build.sh (go test does not apply -ldflags -X).
+func init() {
 	if huaweiCloudHostSuffixesCSV == "" {
 		huaweiCloudHostSuffixesCSV = ".myhuaweicloud.com,.myhuaweicloud.cn,.myhuaweicloud.eu"
 	}
-	os.Exit(m.Run())
 }
 
 // TestHTTPRequest_SSRFDefense verifies that http_request rejects URLs targeting

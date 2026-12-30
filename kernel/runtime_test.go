@@ -167,6 +167,7 @@ func TestStreamExecutorProgressEvents(t *testing.T) {
 			t.Fatalf("unexpected error: %v", evt.Error)
 		case openagent.StreamAborted:
 			t.Fatalf("unexpected abort: %v", evt.Error)
+		default:
 		}
 	}
 
@@ -242,6 +243,7 @@ func TestNonStreamingToolUnaffected(t *testing.T) {
 			t.Fatalf("unexpected error: %v", evt.Error)
 		case openagent.StreamAborted:
 			t.Fatalf("unexpected abort: %v", evt.Error)
+		default:
 		}
 	}
 
@@ -427,6 +429,7 @@ func TestStreamingWithRedactHook_FinalResultRedacted(t *testing.T) {
 			t.Fatalf("unexpected error: %v", evt.Error)
 		case openagent.StreamAborted:
 			t.Fatalf("unexpected abort: %v", evt.Error)
+		default:
 		}
 	}
 

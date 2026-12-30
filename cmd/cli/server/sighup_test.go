@@ -56,6 +56,9 @@ func TestReloadSignalLoop_CallsStoredReloadFn(t *testing.T) {
 
 	sigCh := make(chan os.Signal, 4)
 	cancel, done := runLoopWithChannel(sigCh)
+	if done == nil {
+		t.Fatal("nil done channel")
+	}
 	defer cancel()
 
 	sigCh <- syscall.SIGHUP
@@ -85,6 +88,9 @@ func TestReloadSignalLoop_NilFnIsNoOpAndLoopSurvives(t *testing.T) {
 
 	sigCh := make(chan os.Signal, 4)
 	cancel, done := runLoopWithChannel(sigCh)
+	if done == nil {
+		t.Fatal("nil done channel")
+	}
 	defer cancel()
 
 	sigCh <- syscall.SIGHUP
@@ -127,6 +133,9 @@ func TestReloadSignalLoop_CoalescesBurstDuringReload(t *testing.T) {
 
 	sigCh := make(chan os.Signal, 8)
 	cancel, done := runLoopWithChannel(sigCh)
+	if done == nil {
+		t.Fatal("nil done channel")
+	}
 	defer cancel()
 
 	sigCh <- syscall.SIGHUP
@@ -447,7 +456,7 @@ func TestSIGHUP_MidGenerationReloadKeepsPrompt(t *testing.T) {
 		"log": {"level": "info"},
 		"provider": {"newprov": {"api_key": "sk-test", "models": ["newmodel"]}}
 	}`
-	if err := os.WriteFile(cfgPath, []byte(settings), 0644); err != nil {
+	if err := os.WriteFile(cfgPath, []byte(settings), 0600); err != nil {
 		t.Fatalf("write settings: %v", err)
 	}
 
@@ -487,6 +496,9 @@ func TestSIGHUP_MidGenerationReloadKeepsPrompt(t *testing.T) {
 
 	sender := &recordingSender{}
 	promptErr := prompt(sender)
+	if promptErr == nil {
+		t.Fatal("nil prompt error channel")
+	}
 
 	// Wait until the model is provably mid-generation, then fire the signal.
 	select {
@@ -540,6 +552,9 @@ func TestSIGHUP_MidGenerationReloadKeepsPrompt(t *testing.T) {
 	// The same session must keep serving.
 	sender2 := &recordingSender{}
 	promptErr2 := prompt(sender2)
+	if promptErr2 == nil {
+		t.Fatal("nil second prompt error channel")
+	}
 	select {
 	case err := <-promptErr2:
 		if err != nil {

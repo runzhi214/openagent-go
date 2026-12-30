@@ -89,6 +89,7 @@ func planFromJSON(p *tfjson.Plan) *Plan {
 			pl.Summary.Delete++
 		case ActionNoop:
 			pl.Summary.Noop++
+		default:
 		}
 
 		// Skip no-op resources from the detailed change list — they

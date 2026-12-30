@@ -21,6 +21,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"sync"
@@ -60,7 +61,9 @@ func utlsDial(ctx context.Context, network, addr string) (net.Conn, error) {
 	// per-request context (WebTimeout / caller timeout) bounds the handshake.
 	tlsConn := utls.UClient(tcpConn, &utls.Config{ServerName: host}, utlsHelloID)
 	if err := tlsConn.HandshakeContext(ctx); err != nil {
-		tcpConn.Close()
+		if closeErr := tcpConn.Close(); closeErr != nil {
+			slog.Debug("utls: close tcp connection after handshake failure", "error", closeErr)
+		}
 		return nil, fmt.Errorf("utls handshake: %w", err)
 	}
 	return tlsConn, nil

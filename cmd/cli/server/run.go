@@ -139,6 +139,7 @@ func RunCLI(ctx context.Context, cfg *config.Config, message string) error {
 				return evt.Error
 			}
 			return ctx.Err()
+		default:
 		}
 	}
 	return nil

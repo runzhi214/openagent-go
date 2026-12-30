@@ -158,6 +158,7 @@ func walkEnums(v, root reflect.Value, path string, violations *[]string) {
 			childPath := fmt.Sprintf("%s.%d", path, i)
 			walkEnums(v.Index(i), root, childPath, violations)
 		}
+	default:
 	}
 }
 
@@ -172,7 +173,23 @@ func checkEnumField(val, tag, path string, root reflect.Value, violations *[]str
 	// derived from default_mode by ApplyDefaults, so skipif=default_mode
 	// avoids double-reporting when the user only wrote default_mode.
 	if skipField := rules["skipif"]; skipField != "" {
-		sibling := root.FieldByName(toExported(skipField))
+		var sibling reflect.Value
+		switch skipField {
+		case "default_mode":
+			sibling = root.FieldByName("DefaultMode")
+		case "level":
+			sibling = root.FieldByName("Level")
+		case "mode":
+			sibling = root.FieldByName("Mode")
+		case "protocol":
+			sibling = root.FieldByName("Protocol")
+		case "network":
+			sibling = root.FieldByName("Network")
+		case "type":
+			sibling = root.FieldByName("Type")
+		default:
+			return // unknown skipif target — do not skip
+		}
 		if sibling.IsValid() && sibling.Kind() == reflect.String && sibling.String() == val {
 			return // derived value — skip to avoid double-reporting
 		}
@@ -236,34 +253,6 @@ func jsonTagName(jsonTag string) string {
 	return parts[0]
 }
 
-// toExported converts a snake_case or lowercase field name to the exported
-// Go field name (e.g. "default_mode" → "DefaultMode"). Used for skipif
-// sibling lookup. Handles the known field names; unknown names return the
-// input Title-cased as a fallback.
-func toExported(s string) string {
-	// Common skipif targets are declared as exported Go fields; the valid
-	// tag uses the json name (default_mode). Map known json names → Go names.
-	switch s {
-	case "default_mode":
-		return "DefaultMode"
-	case "level":
-		return "Level"
-	case "mode":
-		return "Mode"
-	case "protocol":
-		return "Protocol"
-	case "network":
-		return "Network"
-	case "type":
-		return "Type"
-	}
-	// Fallback: Title-case the first letter.
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
-}
-
 // IsSecretKey reports whether the dotted path (e.g. "provider.openai.api_key")
 // targets a field tagged `sensitive:"true"` in the Config struct tree. Used by
 // the settings tool to detect when the agent is writing a secret and prompt it
@@ -324,6 +313,7 @@ func collectSecretPaths(t reflect.Type, path string) []string {
 		paths = append(paths, collectSecretPaths(t.Elem(), path+".*")...)
 	case reflect.Slice, reflect.Array:
 		paths = append(paths, collectSecretPaths(t.Elem(), path+".*")...)
+	default:
 	}
 	return paths
 }

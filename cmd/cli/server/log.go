@@ -196,11 +196,15 @@ func (w *rotWriter) Write(p []byte) (int, error) {
 }
 
 func (w *rotWriter) rotate() {
-	w.f.Close()
+	if err := w.f.Close(); err != nil {
+		slog.Debug("log rotate: close failed", "path", w.path, "error", err)
+	}
 
 	ts := fmt.Sprintf("%d", time.Now().Unix())
 	backup := w.path + "." + ts
-	os.Rename(w.path, backup)
+	if err := os.Rename(w.path, backup); err != nil {
+		slog.Debug("log rotate: rename failed", "from", w.path, "to", backup, "error", err)
+	}
 
 	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -224,7 +228,9 @@ func (w *rotWriter) rotate() {
 	sort.Strings(backups)
 	if w.maxBackups > 0 && len(backups) > w.maxBackups {
 		for _, p := range backups[:len(backups)-w.maxBackups] {
-			os.Remove(p)
+			if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+				slog.Debug("log rotate: remove old backup failed", "path", p, "error", err)
+			}
 		}
 	}
 }

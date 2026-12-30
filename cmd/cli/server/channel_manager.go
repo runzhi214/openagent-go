@@ -149,6 +149,7 @@ func (m *FeishuManager) ConnectAsync(onQR func(url string, expireIn int)) (bool,
 	switch phase {
 	case clirest.FeishuRegistering, clirest.FeishuConnecting, clirest.FeishuConnected:
 		return false, nil // registration/connection already in flight (idempotent)
+	default:
 	}
 
 	// Machine-level single instance: a second connection to the same

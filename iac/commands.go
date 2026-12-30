@@ -43,6 +43,7 @@ func (c *Client) Validate(ctx context.Context) (*ValidateResult, error) {
 			vr.Errors = append(vr.Errors, d.Summary)
 		case tfjson.DiagnosticSeverityWarning:
 			vr.Warnings = append(vr.Warnings, d.Summary)
+		default:
 		}
 	}
 	return vr, nil

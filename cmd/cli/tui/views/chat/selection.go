@@ -129,7 +129,11 @@ func (m *Model) selectedText() string {
 	for len(out) > 0 && strings.TrimSpace(out[0]) == "" {
 		out = out[1:]
 	}
-	for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+	for len(out) > 0 {
+		last := out[len(out)-1]
+		if strings.TrimSpace(last) != "" {
+			break
+		}
 		out = out[:len(out)-1]
 	}
 	return strings.Join(out, "\n")

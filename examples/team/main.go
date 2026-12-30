@@ -144,6 +144,7 @@ Do NOT hand off — you are the final gate.`),
 		case agent.TeamError:
 			fmt.Fprintf(os.Stderr, "\nERROR: %v\n", evt.Error)
 			os.Exit(1)
+		default:
 		}
 	}
 	fmt.Println()

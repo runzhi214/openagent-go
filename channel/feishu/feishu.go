@@ -370,6 +370,7 @@ func extractSender(event *larkim.P2MessageReceiveV1) (string, string) {
 		return *sid.UnionId, *sid.UnionId
 	case sid.UserId != nil:
 		return *sid.UserId, *sid.UserId
+	default:
 	}
 	return "", ""
 }

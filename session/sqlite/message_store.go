@@ -494,6 +494,7 @@ func (m *MessageStore) migrate() error {
 		if _, err := m.db.Exec(`DROP TABLE messages_fts`); err != nil {
 			return fmt.Errorf("sqlite message store migrate fts drop: %w", err)
 		}
+	default:
 	}
 
 	if _, err := m.db.Exec(

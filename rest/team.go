@@ -205,7 +205,7 @@ func (h *TeamHandler) handleListMessages(w http.ResponseWriter, r *http.Request)
 	mem := h.sm.Memory()
 	if mem == nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode([]openagent.Message{})
+		writeJSONResponse(w, []openagent.Message{})
 		return
 	}
 
@@ -251,7 +251,7 @@ func (h *TeamHandler) handleListMessages(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(msgs)
+	writeJSONResponse(w, msgs)
 }
 
 // ── Chat ──
@@ -401,7 +401,7 @@ func (h *TeamHandler) handleApprove(w http.ResponseWriter, r *http.Request) {
 	p.respond <- resp
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": resp.reason})
+	writeJSONResponse(w, map[string]string{"status": resp.reason})
 }
 
 // ── Agents ──
@@ -417,7 +417,7 @@ func (h *TeamHandler) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"agents": list})
+	writeJSONResponse(w, map[string]any{"agents": list})
 }
 
 func (h *TeamHandler) handleAddAgent(w http.ResponseWriter, r *http.Request) {
@@ -486,7 +486,7 @@ func (h *TeamHandler) handleAddAgent(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{"status": "added"})
+	writeJSONResponse(w, map[string]string{"status": "added"})
 }
 
 func (h *TeamHandler) handleRemoveAgent(w http.ResponseWriter, r *http.Request) {

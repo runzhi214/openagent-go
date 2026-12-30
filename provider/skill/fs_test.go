@@ -15,11 +15,11 @@ import (
 func TestFSBridge_MatchRanksRelevantSkills(t *testing.T) {
 	dir := t.TempDir()
 	for _, d := range []string{"terraform-deploy", "kubernetes-debug", "docker-build"} {
-		if err := os.MkdirAll(filepath.Join(dir, d), 0755); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0700); err != nil {
 			t.Fatal(err)
 		}
 		md := "---\nname: " + d + "\ndescription: " + d + " playbook\n---\n# " + d + "\n\nInstructions.\n"
-		if err := os.WriteFile(filepath.Join(dir, d, "SKILL.md"), []byte(md), 0644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, d, "SKILL.md"), []byte(md), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}

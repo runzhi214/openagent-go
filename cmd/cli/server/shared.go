@@ -981,11 +981,16 @@ func (sw *settingsWatcher) reloadLocked(ctx context.Context) acp.ReloadResult {
 	var envProbe struct {
 		Env map[string]string `json:"env,omitempty"`
 	}
-	json.Unmarshal(config.NormalizeRawRefs(diskRaw), &envProbe)
+	if err := json.Unmarshal(config.NormalizeRawRefs(diskRaw), &envProbe); err != nil {
+		slog.Debug("settings reload: probe env map failed", "error", err)
+	}
 	envChanged := false
 	for k, v := range envProbe.Env {
 		if old, ok := sw.prev.Env[k]; !ok || old != v {
-			os.Setenv(k, v)
+			if err := os.Setenv(k, v); err != nil {
+				slog.Debug("settings reload: set env failed", "key", k, "error", err)
+				continue
+			}
 			envChanged = true
 		}
 	}

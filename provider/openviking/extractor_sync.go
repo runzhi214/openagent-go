@@ -71,6 +71,7 @@ func conversationPayload(runDelta []openagent.Message) []MessagePayload {
 			payload = append(payload, MessagePayload{Role: "user", Content: m.Content})
 		case openagent.RoleAssistant:
 			payload = append(payload, MessagePayload{Role: "assistant", Content: m.Content})
+		default:
 		}
 	}
 	return payload

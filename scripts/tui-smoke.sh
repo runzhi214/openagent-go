@@ -19,9 +19,9 @@ cd "$REPO_ROOT"
 NAME="tui-smoke"
 SIZE="${TUI_SMOKE_SIZE:-120x36}"
 WORKDIR="$(mktemp -d)"
+trap 'tu kill --name "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORKDIR"' EXIT
 BIN="${TUI_SMOKE_BIN:-$WORKDIR/openagent-smoke}"
 FAILED=""
-trap 'tu kill --name "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORKDIR"' EXIT
 
 if ! command -v tu >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/tu" ]; then
     echo "tu not found. Install it:"

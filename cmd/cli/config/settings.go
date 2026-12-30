@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -66,7 +67,9 @@ func UpdateSettings(fn func(raw map[string]json.RawMessage) error) error {
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		if closeErr := tmp.Close(); closeErr != nil {
+			slog.Debug("settings: close temp after write failed", "error", closeErr)
+		}
 		return fmt.Errorf("settings write: %w", err)
 	}
 	if err := tmp.Close(); err != nil {

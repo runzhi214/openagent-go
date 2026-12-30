@@ -68,7 +68,7 @@ func TestSendFileExecute_FileNotFound(t *testing.T) {
 func TestSendFileExecute_EmptyFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "empty.txt")
-	os.WriteFile(path, []byte{}, 0644)
+	os.WriteFile(path, []byte{}, 0600)
 
 	sf := NewSendFile(&Channel{}, dir)
 	args := testMustJSON(t, SendFileParams{Path: "empty.txt"})
@@ -94,7 +94,7 @@ func TestSendFileExecute_Directory(t *testing.T) {
 func TestSendFileExecute_NoChatContext(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "test.txt")
-	os.WriteFile(path, []byte("hello"), 0644)
+	os.WriteFile(path, []byte("hello"), 0600)
 
 	sf := NewSendFile(&Channel{}, dir)
 	args := testMustJSON(t, SendFileParams{Path: "test.txt"})

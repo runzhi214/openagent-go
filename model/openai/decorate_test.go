@@ -66,7 +66,7 @@ func TestToRetryableError_429MessageReplaced(t *testing.T) {
 		t.Fatalf("replaced error must be *ReplacedError, got %T", err)
 	}
 	var re *openagent.RetryableError
-	if !errors.As(err, &re) {
+	if !errors.As(err, &re) || re == nil {
 		t.Fatalf("RetryableError must survive the replacement (unwrap chain), got %T", err)
 	}
 	if re.RetryAfter != 3*time.Second {
@@ -107,7 +107,7 @@ func TestToRetryableError_EmptyReturnPassthrough(t *testing.T) {
 		t.Errorf("empty replacement must not wrap in ReplacedError")
 	}
 	var re *openagent.RetryableError
-	if !errors.As(err, &re) {
+	if !errors.As(err, &re) || re == nil {
 		t.Fatalf("still retryable, got %T", err)
 	}
 	if !strings.Contains(err.Error(), "429 Too Many Requests") {
@@ -145,7 +145,7 @@ func TestToRetryableError_NilDecoratorUnchanged(t *testing.T) {
 
 	err := m.toRetryableError(fakeAPIErr(429, "7"))
 	var re *openagent.RetryableError
-	if !errors.As(err, &re) {
+	if !errors.As(err, &re) || re == nil {
 		t.Fatalf("retryable, got %T", err)
 	}
 	if re.RetryAfter != 7*time.Second {
@@ -209,7 +209,7 @@ func TestChatCompletionStream_429MessageReplaced(t *testing.T) {
 		t.Errorf("stream 429 message = %q, want the replacement verbatim", err.Error())
 	}
 	var re *openagent.RetryableError
-	if !errors.As(err, &re) {
+	if !errors.As(err, &re) || re == nil {
 		t.Fatalf("stream 429 must be retryable, got %T", err)
 	}
 	if re.RetryAfter != 2*time.Second {

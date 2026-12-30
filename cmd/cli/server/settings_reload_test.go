@@ -49,7 +49,7 @@ func TestReload_KeepsPluginInjectedProvider(t *testing.T) {
 	// First write: a base file so sw.prev can be seeded from it.
 	if err := os.WriteFile(cfgPath, []byte(`{
 		"log": {"level": "info"}
-	}`), 0644); err != nil {
+	}`), 0600); err != nil {
 		t.Fatalf("write base settings: %v", err)
 	}
 
@@ -69,7 +69,7 @@ func TestReload_KeepsPluginInjectedProvider(t *testing.T) {
 	// Now rewrite the file: same providers (none), changed log.level.
 	if err := os.WriteFile(cfgPath, []byte(`{
 		"log": {"level": "debug"}
-	}`), 0644); err != nil {
+	}`), 0600); err != nil {
 		t.Fatalf("write changed settings: %v", err)
 	}
 
@@ -94,7 +94,7 @@ func TestReload_AddsFileDeclaredProvider(t *testing.T) {
 	cfgPath := filepath.Join(dir, "settings.json")
 	if err := os.WriteFile(cfgPath, []byte(`{
 		"log": {"level": "info"}
-	}`), 0644); err != nil {
+	}`), 0600); err != nil {
 		t.Fatalf("write base settings: %v", err)
 	}
 
@@ -116,7 +116,7 @@ func TestReload_AddsFileDeclaredProvider(t *testing.T) {
 				"models": ["gpt-4o"]
 			}
 		}
-	}`), 0644); err != nil {
+	}`), 0600); err != nil {
 		t.Fatalf("write settings with provider: %v", err)
 	}
 
@@ -148,7 +148,7 @@ func TestReload_PreExistingViolationDoesNotBlockUnrelatedChange(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte(`{
 		"log": {"level": "BOGUS"},
 		"telemetry": {"endpoint": "localhost:4318", "protocol": "http"}
-	}`), 0644); err != nil {
+	}`), 0600); err != nil {
 		t.Fatalf("write base settings: %v", err)
 	}
 
@@ -170,7 +170,7 @@ func TestReload_PreExistingViolationDoesNotBlockUnrelatedChange(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte(`{
 		"log": {"level": "BOGUS"},
 		"telemetry": {"endpoint": "localhost:4319", "protocol": "http"}
-	}`), 0644); err != nil {
+	}`), 0600); err != nil {
 		t.Fatalf("write changed settings: %v", err)
 	}
 
@@ -195,7 +195,7 @@ func TestReload_NewViolationBlocksReload(t *testing.T) {
 	// Startup config is valid.
 	if err := os.WriteFile(cfgPath, []byte(`{
 		"log": {"level": "info"}
-	}`), 0644); err != nil {
+	}`), 0600); err != nil {
 		t.Fatalf("write base settings: %v", err)
 	}
 
@@ -210,7 +210,7 @@ func TestReload_NewViolationBlocksReload(t *testing.T) {
 	// Rewrite: introduce a NEW violation (log.level="BOGUS").
 	if err := os.WriteFile(cfgPath, []byte(`{
 		"log": {"level": "BOGUS"}
-	}`), 0644); err != nil {
+	}`), 0600); err != nil {
 		t.Fatalf("write changed settings: %v", err)
 	}
 

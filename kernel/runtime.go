@@ -448,7 +448,9 @@ func (rt *Runtime) RunStreamWithPrefix(ctx context.Context, session openagent.Se
 			ch <- openagent.StreamEvent{Type: openagent.StreamError, Error: errNoModel}
 			return
 		}
-		rt.run(ctx, session, prefix, input, ch)
+		if _, err := rt.run(ctx, session, prefix, input, ch); err != nil {
+			slog.Debug("runtime stream finished with error", "error", err)
+		}
 	}()
 	return ch
 }
@@ -475,7 +477,9 @@ func (rt *Runtime) RunGoalStream(ctx context.Context, session openagent.Session,
 		}
 		cfg := rt.cfgWithGoal(goal)
 		sub := New(cfg, rt.deps)
-		sub.run(ctx, session, nil, openagent.UserMessage(goal), ch)
+		if _, err := sub.run(ctx, session, nil, openagent.UserMessage(goal), ch); err != nil {
+			slog.Debug("runtime goal stream finished with error", "error", err)
+		}
 	}()
 	return ch
 }

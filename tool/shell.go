@@ -196,6 +196,10 @@ func (t *Shell) ExecuteStream(ctx context.Context, args json.RawMessage) <-chan 
 	}
 
 	src := sr.RunStream(streamCtx, &cmd)
+	if src == nil {
+		cancel()
+		return nil
+	}
 	wrapped := make(chan openagent.ToolStreamChunk, 16)
 	go func() {
 		defer cancel()

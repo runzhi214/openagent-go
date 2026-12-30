@@ -71,13 +71,13 @@ func fitRow(row string, vpW int) string {
 // a visible block is never clipped by its own estimate). Hidden
 // (visibility-gated) messages occupy no rows.
 func (m *Model) virtualLineHeights(vpW int) []int {
-	h := make([]int, len(m.messages))
+	h := make([]int, 0, len(m.messages))
 	for i := range m.messages {
 		if hh, ok := m.cachedMessageHeight(i, m.messages[i], vpW); ok {
-			h[i] = hh
+			h = append(h, hh)
 			continue
 		}
-		h[i] = m.estimateMessageHeight(i, m.messages[i], vpW)
+		h = append(h, m.estimateMessageHeight(i, m.messages[i], vpW))
 	}
 	return h
 }

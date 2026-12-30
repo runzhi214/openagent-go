@@ -458,6 +458,7 @@ loop:
 				openagent.StreamRetrying, openagent.StreamDone,
 				openagent.StreamError, openagent.StreamAborted:
 				clearApproval()
+			default:
 			}
 			switch evt.Type {
 			case openagent.StreamThought:
@@ -487,6 +488,7 @@ loop:
 					case "plan_update", "enter_plan_mode":
 						pendingTool[tc.ID] = &tpend{name: tc.Function.Name}
 						continue
+					default:
 					}
 					pendingTool[tc.ID] = &tpend{name: tc.Function.Name}
 					entry := toolCallEntry{
@@ -563,6 +565,7 @@ loop:
 				flushRunCard()
 				pq.stop()
 				return
+			default:
 			}
 
 		case <-approvalSig:
@@ -623,6 +626,7 @@ func (s stage) title() string {
 		return "💬 回答中"
 	case stageDone:
 		return "✅ 已完成"
+	default:
 	}
 	return "🤔 思考中"
 }
@@ -722,6 +726,7 @@ func toolCallSubCard(e toolCallEntry) channel.Card {
 		title += " ✓"
 	case "failed":
 		title += " ✗"
+	default:
 	}
 
 	body := formatInput(e.name, e.args)
@@ -805,6 +810,7 @@ func formatInput(name, args string) string {
 		if path := jsonStr(m, "path"); path != "" {
 			return "`" + filepath.Base(path) + "`"
 		}
+	default:
 	}
 	return channel.CodeBlock(trunc(args, 200))
 }
@@ -885,6 +891,7 @@ func parsePlanCreate(args string) (goal string, steps string) {
 			emoji = "🟡"
 		case "low":
 			emoji = "🟢"
+		default:
 		}
 		fmt.Fprintf(&b, "%s **Step %d:** %s\n", emoji, i+1, s.Content)
 	}

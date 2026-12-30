@@ -25,7 +25,7 @@ func TestMDPreview(t *testing.T) {
 	md := "## 项目结构\n\n主体是 `cmd/` 和 `docs/`,代码用 `main.go` 作为入口。\n\n```go\nfunc main() { fmt.Println(\"hi\") }\n```\n\n- 列表项一\n- 列表项二\n\n> 引用块内容"
 	m.messages = []ChatMessage{{Role: "assistant", Content: md, TurnId: 1}}
 	view := m.View().Content
-	if err := os.WriteFile("/tmp/mdview.ansi", []byte(view), 0o644); err != nil {
+	if err := os.WriteFile("/tmp/mdview.ansi", []byte(view), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

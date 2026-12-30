@@ -65,6 +65,7 @@ func (t *CreateTool) Execute(ctx context.Context, args json.RawMessage) *openage
 			p = PriorityMedium
 		case "low":
 			p = PriorityLow
+		default:
 		}
 		entries[i] = Entry{ID: s.ID, Content: s.Content, Priority: p, Status: StatusPending}
 	}

@@ -196,6 +196,7 @@ func ModelContextWindow(modelID string) int {
 		return Window128K
 	case has(lower, "command") || has(lower, "cohere"):
 		return Window4K
+	default:
 	}
 
 	return DefaultWindow

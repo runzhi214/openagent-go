@@ -338,7 +338,7 @@ func downloadPptxImage(ctx context.Context, location *url.URL, limit int64) (str
 	limited := io.LimitReader(resp.Body, limit+1)
 	written, copyErr := io.Copy(f, limited)
 	if copyErr != nil {
-		f.Close()
+		cleanupClose(f)
 		cleanupRemove(path)
 		return "", copyErr
 	}

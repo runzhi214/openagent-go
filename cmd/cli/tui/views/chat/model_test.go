@@ -1017,7 +1017,11 @@ func TestPopupPanelTextLeftAligned(t *testing.T) {
 		if len(nonBlank) < 3 {
 			t.Fatalf("%s popup: expected title/rows/footer, got %d non-blank lines:\n%s", tc.name, len(nonBlank), got)
 		}
-		titleCol, rowCol, footerCol := nonBlank[0], nonBlank[1], nonBlank[len(nonBlank)-1]
+		nbLen := len(nonBlank)
+		if nbLen < 3 {
+			t.Fatalf("%s popup: non-blank lines too short", tc.name)
+		}
+		titleCol, rowCol, footerCol := nonBlank[0], nonBlank[1], nonBlank[nbLen-1]
 		if titleCol != rowCol || rowCol != footerCol {
 			t.Errorf("%s popup left edges misaligned: title=%d first row=%d footer=%d:\n%s",
 				tc.name, titleCol, rowCol, footerCol, got)
@@ -1893,6 +1897,9 @@ func TestMessageCardPaddingSymmetric(t *testing.T) {
 		t.Fatalf("card should be pad + text + pad + margin, got %d rows:\n%q", len(rows), rows)
 	}
 	railOnly := func(row string) bool { return strings.Trim(row, " ") == "┃" }
+	if len(rows) < 3 {
+		t.Fatalf("card rows too short: %d", len(rows))
+	}
 	if !railOnly(rows[0]) || !railOnly(rows[2]) {
 		t.Errorf("expected rail-only pad rows framing the text, got %q / %q", rows[0], rows[2])
 	}
@@ -2362,6 +2369,7 @@ func TestBackendDependentCommandsDisabledWithoutSession(t *testing.T) {
 			if !enabled {
 				t.Errorf("%s should always be enabled", pc.slash)
 			}
+		default:
 		}
 	}
 }
@@ -2919,6 +2927,7 @@ func TestPermissionPanelNarrowStacksTips(t *testing.T) {
 			chipRow = line
 		case strings.Contains(line, "↑ ↓"):
 			tipsRow = line
+		default:
 		}
 	}
 	if chipRow == "" || tipsRow == "" {
@@ -3194,6 +3203,12 @@ func TestMcpIndicatorHiddenWithoutServers(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 36})
 	lines := strings.Split(utils.StripANSI(m.View().Content), "\n")
 	// No MCP configured: the footer carries only workdir and version.
+	if len(lines) < 2 {
+		t.Fatalf("view has too few lines: %d", len(lines))
+	}
+	if len(lines) < 2 {
+		t.Fatalf("view has too few lines: %d", len(lines))
+	}
 	footer := lines[len(lines)-2]
 	if strings.Contains(footer, "MCP") || strings.Contains(footer, "⊙") {
 		t.Errorf("footer must hide the MCP segment, got %q", footer)
@@ -3209,6 +3224,9 @@ func TestMcpIndicatorShowsCountAndFailures(t *testing.T) {
 		{Name: "broken", Type: "stdio", Status: "failed"},
 	})
 	lines := strings.Split(utils.StripANSI(m.View().Content), "\n")
+	if len(lines) < 2 {
+		t.Fatalf("view has too few lines: %d", len(lines))
+	}
 	footer := lines[len(lines)-2]
 	for _, want := range []string{"⊙", "2 MCP", "/status"} {
 		if !strings.Contains(footer, want) {
@@ -3433,6 +3451,7 @@ func missingBG(line string) []int {
 						bg = false
 					case strings.Contains(params, "48;"):
 						bg = true
+					default:
 					}
 					i += 2 + end + 1
 				} else {
@@ -3836,8 +3855,8 @@ func TestPluginsPanelListsInstalled(t *testing.T) {
 	dir := t.TempDir()
 	testMustMkdirAll(t, filepath.Join(dir, "skill-a"), 0o755)
 	testMustMkdirAll(t, filepath.Join(dir, "skill-b"), 0o755)
-	os.WriteFile(filepath.Join(dir, "plugin.json"), []byte("{}"), 0o644)
-	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(dir, "plugin.json"), []byte("{}"), 0o600)
+	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o600)
 	setPluginsDir(dir)
 	t.Cleanup(func() { setPluginsDir("") })
 
@@ -4055,7 +4074,7 @@ func TestVirtualDocStylesOnlyVisibleWindow(t *testing.T) {
 	// The doc opens with the top pad: blank page rows, no card rail. The
 	// window then shows the card's first rows (rail, text, rail), its blank
 	// bottom margin, and placeholder filler for everything after.
-	for i := 0; i < layout.TranscriptTopPad; i++ {
+	for i := 0; i < layout.TranscriptTopPad && i < len(lines); i++ {
 		plain := utils.StripANSI(lines[i])
 		if strings.Contains(plain, "┃") || strings.Contains(plain, "┆") {
 			t.Errorf("top pad row %d should be a blank page row:\n%q", i, plain)
@@ -4158,7 +4177,7 @@ func TestVirtualDocTopPad(t *testing.T) {
 	if len(lines) < layout.TranscriptTopPad+1 {
 		t.Fatalf("doc rows = %d, want at least %d", len(lines), layout.TranscriptTopPad+1)
 	}
-	for i := 0; i < layout.TranscriptTopPad; i++ {
+	for i := 0; i < layout.TranscriptTopPad && i < len(lines); i++ {
 		if strings.TrimSpace(lines[i]) != "" {
 			t.Errorf("top pad row %d should be blank, got %q", i, lines[i])
 		}
@@ -4411,6 +4430,9 @@ func TestThoughtBodyCompactAndWrapped(t *testing.T) {
 	got, _ := m.renderMessageBlock(0, m.messages[0], vpW)
 
 	lines := strings.Split(utils.StripANSI(got), "\n")
+	if len(lines) < 3 {
+		t.Fatalf("collapsed body has too few lines: %d", len(lines))
+	}
 	if !strings.Contains(lines[1], "first para") || !strings.Contains(lines[2], "second para follows here") {
 		t.Errorf("collapsed body should carry the two lines back to back:\n%q", lines)
 	}
@@ -4606,6 +4628,7 @@ func TestWelcomeInputCenteredLive(t *testing.T) {
 			} else if col != boxCol {
 				t.Errorf("input box rows not aligned: col=%d want %d", col, boxCol)
 			}
+		default:
 		}
 	}
 	if boxWidth == 0 {
@@ -4745,6 +4768,7 @@ func TestNoUnpaintedBackgroundCells(t *testing.T) {
 						bgSet = false
 					case strings.Contains(code, "48;") || strings.Contains(code, "40") || strings.Contains(code, "47"):
 						bgSet = true
+					default:
 					}
 				}
 				if p == "\n" {
@@ -4889,6 +4913,7 @@ func TestSlashSheetDocksToInput(t *testing.T) {
 			sheetBottom = i
 		case strings.Contains(ln, "╹"):
 			inputBottom = i
+		default:
 		}
 	}
 	if sheetTop < 0 || sheetBottom < 0 {
@@ -5310,6 +5335,9 @@ func TestReplayBuffersUntilLoadCompletes(t *testing.T) {
 		t.Fatalf("messages = %v, want %v", roles, want)
 	}
 	for i := range want {
+		if i >= len(roles) || i >= len(want) {
+			t.Fatalf("index %d out of range", i)
+		}
 		if roles[i] != want[i] {
 			t.Fatalf("message %d role = %q, want %q (all: %v)", i, roles[i], want[i], roles)
 		}

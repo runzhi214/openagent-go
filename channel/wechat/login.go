@@ -101,6 +101,7 @@ func Login(ctx context.Context, client *protocol.Client, opts LoginOptions) (*pr
 				if opts.OnExpired != nil {
 					opts.OnExpired()
 				}
+			default:
 			}
 		}
 
@@ -159,6 +160,7 @@ func Login(ctx context.Context, client *protocol.Client, opts LoginOptions) (*pr
 
 		case "expired":
 			return nil, fmt.Errorf("wechat: qr code expired — login aborted")
+		default:
 		}
 
 		time.Sleep(pollInterval)

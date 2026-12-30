@@ -54,6 +54,9 @@ func startForkServer(t *testing.T, handler AgentHandler) (*io.PipeWriter, chan s
 func readResponse(t *testing.T, lines chan string, id string) map[string]any {
 	t.Helper()
 	deadline := time.After(5 * time.Second)
+	if deadline == nil {
+		t.Fatal("nil deadline channel")
+	}
 	for {
 		select {
 		case line := <-lines:

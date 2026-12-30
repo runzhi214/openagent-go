@@ -120,6 +120,7 @@ func skipNode(n *html.Node) bool {
 	case "script", "style", "noscript", "head", "title", "meta", "link", "base",
 		"nav", "footer", "aside", "header":
 		return true
+	default:
 	}
 	for _, attr := range n.Attr {
 		if attr.Key == "role" && (attr.Val == "navigation" || attr.Val == "banner" || attr.Val == "contentinfo") {
@@ -158,6 +159,7 @@ func htmlNodeToText(doc *html.Node) string {
 				if isBlock(c.Data) {
 					b.WriteByte('\n')
 				}
+			default:
 			}
 		}
 	}
@@ -234,6 +236,7 @@ func isBlock(tag string) bool {
 		"h1", "h2", "h3", "h4", "h5", "h6",
 		"section", "article", "header", "footer", "nav", "main":
 		return true
+	default:
 	}
 	return false
 }

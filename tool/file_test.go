@@ -10,7 +10,7 @@ import (
 
 func TestReadFileWithinWorkspace(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "test.txt"), []byte("hello"), 0644)
+	os.WriteFile(filepath.Join(dir, "test.txt"), []byte("hello"), 0600)
 
 	r := NewReadFile(dir)
 	out := r.Execute(context.Background(), []byte(`{"path":"test.txt"}`))
@@ -57,7 +57,7 @@ func TestReadFileAbsoluteOutsideWorkspace(t *testing.T) {
 func TestReadFileAcceptsAbsolutePathWithinWorkspace(t *testing.T) {
 	dir := t.TempDir()
 	absPath := filepath.Join(dir, "test.txt")
-	os.WriteFile(absPath, []byte("hello"), 0644)
+	os.WriteFile(absPath, []byte("hello"), 0600)
 
 	r := NewReadFile(dir)
 	out := r.Execute(context.Background(), []byte(`{"path":"`+absPath+`"}`))
@@ -99,7 +99,7 @@ func TestWriteFileWithinWorkspace(t *testing.T) {
 
 func TestListDir(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0600)
 	testMustMkdirAll(t, filepath.Join(dir, "sub"), 0755)
 
 	l := NewListDir(dir)
@@ -112,8 +112,8 @@ func TestListDir(t *testing.T) {
 
 func TestGrep(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.go"), []byte("package main\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n"), 0644)
-	os.WriteFile(filepath.Join(dir, "b.go"), []byte("package main\nfunc helper() {}\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "a.go"), []byte("package main\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n"), 0600)
+	os.WriteFile(filepath.Join(dir, "b.go"), []byte("package main\nfunc helper() {}\n"), 0600)
 
 	g := NewGrep(dir)
 

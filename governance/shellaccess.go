@@ -368,6 +368,7 @@ func MemoryKeys(name string, args json.RawMessage) []string {
 			return nil
 		}
 		return []string{FileKey(true, params.Path)}
+	default:
 	}
 	return nil
 }

@@ -162,7 +162,7 @@ func (sm *sessionManager[E]) create(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(info)
+	writeJSONResponse(w, info)
 }
 
 func (sm *sessionManager[E]) list(w http.ResponseWriter, r *http.Request) {
@@ -185,7 +185,7 @@ func (sm *sessionManager[E]) list(w http.ResponseWriter, r *http.Request) {
 			filtered = []session.SessionInfo{}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(filtered)
+		writeJSONResponse(w, filtered)
 		return
 	}
 
@@ -198,7 +198,7 @@ func (sm *sessionManager[E]) list(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(list)
+	writeJSONResponse(w, list)
 }
 
 func (sm *sessionManager[E]) get(w http.ResponseWriter, r *http.Request) {
@@ -219,7 +219,7 @@ func (sm *sessionManager[E]) get(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(detail)
+		writeJSONResponse(w, detail)
 		return
 	}
 
@@ -239,7 +239,7 @@ func (sm *sessionManager[E]) get(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(detail)
+			writeJSONResponse(w, detail)
 			return
 		}
 	}
@@ -282,7 +282,7 @@ func (sm *sessionManager[E]) update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(*inf)
+	writeJSONResponse(w, *inf)
 }
 
 func (sm *sessionManager[E]) messages(w http.ResponseWriter, r *http.Request) {
@@ -290,7 +290,7 @@ func (sm *sessionManager[E]) messages(w http.ResponseWriter, r *http.Request) {
 
 	if sm.memory == nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode([]openagent.Message{})
+		writeJSONResponse(w, []openagent.Message{})
 		return
 	}
 
@@ -316,7 +316,7 @@ func (sm *sessionManager[E]) messages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(msgs)
+	writeJSONResponse(w, msgs)
 }
 
 func (sm *sessionManager[E]) del(w http.ResponseWriter, r *http.Request) {
@@ -356,6 +356,9 @@ func (sm *sessionManager[E]) StartJanitor(ctx context.Context, interval, maxIdle
 		return
 	}
 	go func() {
+		if interval <= 0 {
+			return
+		}
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {

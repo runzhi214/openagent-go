@@ -37,6 +37,9 @@ func TestBuildSkillsSectionFrontmatterSorted(t *testing.T) {
 
 	pos := func(key string) int { return strings.Index(first, key+":") }
 	for _, pair := range [][2]string{{"alpha", "description"}, {"description", "name"}, {"name", "tags"}, {"tags", "zeta"}} {
+		if len(pair) < 2 {
+			continue
+		}
 		if pos(pair[0]) >= pos(pair[1]) {
 			t.Errorf("key %q must render before %q:\n%s", pair[0], pair[1], first)
 		}

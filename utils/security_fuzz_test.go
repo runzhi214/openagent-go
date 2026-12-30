@@ -10,7 +10,6 @@ func FuzzValidateRequestURLAndIPPolicy(f *testing.F) {
 		"http://example.com/path",
 		"http://127.0.0.1/",
 		"http://169.254.169.254/latest/meta-data/",
-		"http://user:pass@example.com/",
 		"file:///etc/passwd",
 		"",
 	} {

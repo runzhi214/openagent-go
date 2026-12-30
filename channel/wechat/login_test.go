@@ -61,6 +61,7 @@ func (f *fakeILink) handler() http.Handler {
 			resp["baseurl"] = ""
 		case "scaned_but_redirect":
 			resp["redirect_host"] = "redirect.example"
+		default:
 		}
 		testEncodeJSON(w, resp)
 	})
@@ -106,6 +107,7 @@ func TestLoginConfirmedBaseURL(t *testing.T) {
 			testEncodeJSON(w, map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
 		case "/ilink/bot/get_qrcode_status":
 			testEncodeJSON(w, map[string]any{"status": "confirmed", "bot_token": "t", "ilink_bot_id": "b", "ilink_user_id": "u", "baseurl": "https://api.example"})
+		default:
 		}
 	}))
 	defer srv.Close()
@@ -218,6 +220,7 @@ func TestLoginBindedRedirectReusesLocalCreds(t *testing.T) {
 			testEncodeJSON(w, map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
 		case "/ilink/bot/get_qrcode_status":
 			testEncodeJSON(w, map[string]any{"status": "binded_redirect"})
+		default:
 		}
 	}))
 	defer srv.Close()
@@ -243,6 +246,7 @@ func TestLoginBindedRedirectWithoutLocalCreds(t *testing.T) {
 			testEncodeJSON(w, map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
 		case "/ilink/bot/get_qrcode_status":
 			testEncodeJSON(w, map[string]any{"status": "binded_redirect"})
+		default:
 		}
 	}))
 	defer srv.Close()

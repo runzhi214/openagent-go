@@ -379,6 +379,7 @@ func setSearchAuth(engine webSearchEngine, req *http.Request) {
 		setTavilyAuth(req)
 	case engineBocha:
 		setBochaAuth(req)
+	default:
 	}
 }
 

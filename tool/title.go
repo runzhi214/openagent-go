@@ -143,6 +143,7 @@ func ToolTitle(name string, args string) string {
 			}
 			return name + " " + params.Action
 		}
+	default:
 	}
 	// Sub-agent delegation tools (explorer, general, user-defined): the tool
 	// name is the agent name, identified by the presence of a "task" field

@@ -114,7 +114,9 @@ func (m *Manager) Discover(ctx context.Context) error {
 		// Register host exports BEFORE loading any plugin module.
 		if m.hostAPI != nil {
 			if err := m.hostAPI.RegisterHostModule(ctx, ldr.runtime); err != nil {
-				ldr.Close(ctx)
+				if closeErr := ldr.Close(ctx); closeErr != nil {
+					slog.Debug("wasm manager: close loader after host module register failed", "error", closeErr)
+				}
 				return fmt.Errorf("register host module: %w", err)
 			}
 		}

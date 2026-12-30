@@ -131,6 +131,7 @@ func (m *WecomManager) ConnectAsync(onQR func(url string, expireIn int)) (bool, 
 	switch phase {
 	case clirest.WecomRegistering, clirest.WecomConnecting, clirest.WecomConnected:
 		return false, nil // authorization/connection already in flight (idempotent)
+	default:
 	}
 
 	lock, err := AcquireChannelLockRetry("wecom", lockRetryWindow)
@@ -458,6 +459,7 @@ func wecomMessageHandler(cfg *agent.Agent, deps kernel.Deps, metaStore session.S
 					if b.Len() == 0 {
 						b.WriteString("已取消")
 					}
+				default:
 				}
 			}
 			// Terminal: flush what remains and end the stream (finish=true).

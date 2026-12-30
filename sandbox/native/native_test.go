@@ -40,7 +40,7 @@ func TestSandboxWorkspaceAccess(t *testing.T) {
 	}
 
 	// Write a file inside the workspace.
-	if err := os.WriteFile(filepath.Join(dir, "hello.txt"), []byte("hello sandbox"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "hello.txt"), []byte("hello sandbox"), 0600); err != nil {
 		t.Fatal(err)
 	}
 

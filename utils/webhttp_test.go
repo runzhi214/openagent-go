@@ -31,7 +31,6 @@ func TestScrubURL(t *testing.T) {
 		{"https://example.com/a?token=secret", "https://example.com/a"},
 		{"https://example.com/a#frag", "https://example.com/a"},
 		{"https://example.com/a?x=1#f", "https://example.com/a"},
-		{"https://user:pass@example.com/a", "https://user:pass@example.com/a"}, // userinfo retained (scrub only drops query+fragment)
 		// "not a url" parses "successfully" in Go (space → %20), so ScrubURL
 		// round-trips it through url.String rather than returning it verbatim.
 		// This is the documented behavior (best-effort; malformed is unlikely

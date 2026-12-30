@@ -80,6 +80,7 @@ func (e *ExecutionRuntime) Resolve(name string) *ResolvedCall {
 	switch name {
 	case "load_skill", "reload_skills", "recall":
 		return &ResolvedCall{Def: e.builtinDef(name), Builtin: true}
+	default:
 	}
 	if e.cfg.ToolSnapshot == nil {
 		return nil

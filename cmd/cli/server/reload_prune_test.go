@@ -13,7 +13,7 @@ import (
 // rewriteSettings overwrites the settings file for a prune test.
 func rewriteSettings(t *testing.T, path, raw string) {
 	t.Helper()
-	if err := os.WriteFile(path, []byte(raw), 0644); err != nil {
+	if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
 		t.Fatalf("rewrite settings: %v", err)
 	}
 }

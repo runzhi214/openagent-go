@@ -81,7 +81,6 @@ func (s *calcServer) OnNewSession(ctx context.Context, req openacp.NewSessionReq
 	id := fmt.Sprintf("sess_%d", s.nextID)
 	st := &sessionState{id: id, cwd: req.Cwd, updatedAt: time.Now()}
 	s.sessions[id] = st
-	log.Printf("new session (cwd=%s)", req.Cwd)
 	return &openacp.NewSessionResponse{SessionID: id}, nil
 }
 
@@ -133,7 +132,6 @@ func (s *calcServer) OnListSessions(ctx context.Context, req openacp.ListSession
 			UpdatedAt: st.updatedAt.Format(time.RFC3339),
 		})
 	}
-	log.Printf("list sessions: %d found", len(sessions))
 	return &openacp.ListSessionsResponse{Sessions: sessions}, nil
 }
 
@@ -270,6 +268,7 @@ func evaluate(expr string) (string, error) {
 				return "", fmt.Errorf("division by zero")
 			}
 			return formatFloat(a / b), nil
+		default:
 		}
 	}
 	return "", fmt.Errorf("no operator found in: %s", expr)

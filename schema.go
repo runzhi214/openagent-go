@@ -129,6 +129,7 @@ func buildParameter(t reflect.Type) *Parameter {
 				p.Required = append(p.Required, name)
 			}
 		}
+	default:
 	}
 	return p
 }
@@ -159,6 +160,7 @@ func applyJSONSchemaTag(p *Parameter, tag string, name *string) {
 			if hasValue && name != nil {
 				*name = value
 			}
+		default:
 		}
 	}
 }
@@ -264,6 +266,7 @@ func validateRequired(typ reflect.Type, val reflect.Value) error {
 			if v.IsNil() {
 				return fmt.Errorf("missing required parameter %q", name)
 			}
+		default:
 		}
 	}
 	return nil

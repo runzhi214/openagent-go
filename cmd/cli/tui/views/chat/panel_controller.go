@@ -31,6 +31,7 @@ func (m *Model) handlePanelKey(k tea.KeyPressMsg) (cmd tea.Cmd, handled bool) {
 			if m.panelIdx < len(m.pluginItems)-1 {
 				m.panelIdx++
 			}
+		default:
 		}
 		return nil, true
 	}
@@ -52,6 +53,7 @@ func (m *Model) handlePanelKey(k tea.KeyPressMsg) (cmd tea.Cmd, handled bool) {
 			}
 		case "enter":
 			_, cmd = m.execEditSelection()
+		default:
 		}
 		return cmd, true
 	}
@@ -256,6 +258,7 @@ func (m *Model) handlePermissionKey(k tea.KeyPressMsg) tea.Cmd {
 			return m.enterPermInput()
 		}
 		m.respondPermission(m.permissionSelectedIdx)
+	default:
 	}
 	return nil
 }

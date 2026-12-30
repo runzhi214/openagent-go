@@ -45,7 +45,7 @@ func TestGetDeploymentStatus_StateV4Address(t *testing.T) {
 	dir := t.TempDir()
 	deploymentsDir := filepath.Dir(dir)
 	depID := filepath.Base(dir)
-	if err := os.WriteFile(filepath.Join(dir, "terraform.tfstate"), []byte(state), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "terraform.tfstate"), []byte(state), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -79,7 +79,8 @@ func TestGetDeploymentStatus_StateV4Address(t *testing.T) {
 		if i >= len(summary.Resources) {
 			t.Fatalf("missing resource %d", i)
 		}
-		if summary.Resources[i].Address != w {
+		res := summary.Resources[i]
+		if res.Address != w {
 			t.Errorf("resource %d address = %q, want %q", i, summary.Resources[i].Address, w)
 		}
 	}
@@ -162,26 +163,26 @@ func TestListDeployments_WithStateAndPlan(t *testing.T) {
 	root := t.TempDir()
 
 	// d-002: has state only
-	if err := os.MkdirAll(filepath.Join(root, "d-002"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "d-002"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "d-002", "terraform.tfstate"), []byte("{}"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "d-002", "terraform.tfstate"), []byte("{}"), 0600); err != nil {
 		t.Fatal(err)
 	}
 
 	// d-001: has both state and plan
-	if err := os.MkdirAll(filepath.Join(root, "d-001"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "d-001"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "d-001", "terraform.tfstate"), []byte("{}"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "d-001", "terraform.tfstate"), []byte("{}"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "d-001", "tfplan"), []byte("{}"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "d-001", "tfplan"), []byte("{}"), 0600); err != nil {
 		t.Fatal(err)
 	}
 
 	// d-003: has neither (only proposed)
-	if err := os.MkdirAll(filepath.Join(root, "d-003"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "d-003"), 0700); err != nil {
 		t.Fatal(err)
 	}
 
@@ -213,7 +214,11 @@ func TestListDeployments_WithStateAndPlan(t *testing.T) {
 		{"d-003", false, false},
 	}
 	for i, w := range want {
-		if deployments[i].ID != w.ID {
+		if i >= len(deployments) {
+			t.Fatalf("missing deployment %d", i)
+		}
+		dep := deployments[i]
+		if dep.ID != w.ID {
 			t.Errorf("deployment %d id = %q, want %q", i, deployments[i].ID, w.ID)
 		}
 		if deployments[i].HasState != w.HasState {
@@ -261,7 +266,7 @@ func TestGetDeploymentStatus_WithOutputs(t *testing.T) {
 	dir := t.TempDir()
 	deploymentsDir := filepath.Dir(dir)
 	depID := filepath.Base(dir)
-	if err := os.WriteFile(filepath.Join(dir, "terraform.tfstate"), []byte(state), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "terraform.tfstate"), []byte(state), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -345,7 +350,7 @@ func extractJobID(t *testing.T, content string) string {
 // cannot proceed without the directory.
 func mustMkdirAll(t *testing.T, dir string) {
 	t.Helper()
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -354,7 +359,7 @@ func mustMkdirAll(t *testing.T, dir string) {
 // land on disk or the test is meaningless.
 func mustWriteFile(t *testing.T, path string, data []byte) {
 	t.Helper()
-	if err := os.WriteFile(path, data, 0644); err != nil {
+	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -955,7 +960,11 @@ func TestListDeployments_DriftStatus(t *testing.T) {
 		{"d-003", "drifted"},
 	}
 	for i, w := range want {
-		if deployments[i].ID != w.ID {
+		if i >= len(deployments) {
+			t.Fatalf("missing deployment %d", i)
+		}
+		dep := deployments[i]
+		if dep.ID != w.ID {
 			t.Errorf("deployment %d id = %q, want %q", i, deployments[i].ID, w.ID)
 		}
 		if deployments[i].DriftStatus != w.DriftStatus {

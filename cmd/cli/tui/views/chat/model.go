@@ -481,6 +481,7 @@ func (m *Model) toggleIcon(slash string) string {
 		on = m.chatTextarea.ShowLineNumbers
 	case "/theme":
 		return string(themePresets[m.themeIdx%len(themePresets)].name[0])
+	default:
 	}
 	if on {
 		return "●"
@@ -1174,6 +1175,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.MouseWheelDown:
 			m.chatViewport.ScrollDown(3)
 			m.needAutoScroll = m.isNearBottom()
+		default:
 		}
 		return m, nil
 
@@ -1522,6 +1524,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.notify("Mode: " + m.mode)
 		case "thought_level":
 			return m, m.notify("Thought level: " + m.currentThoughtLevel())
+		default:
 		}
 		return m, m.notify("Model: " + m.currentModel())
 	case toolCallMsg:
@@ -1797,6 +1800,7 @@ func (m *Model) commandEnabled(pc panelCommand) bool {
 	switch pc.action {
 	case actionSessions, actionModels, actionNew, actionFork, actionCompact:
 		return m.acpSession != nil
+	default:
 	}
 	return true
 }
@@ -3059,6 +3063,9 @@ func (m *Model) turnDuration(i int, msg ChatMessage) time.Duration {
 	}
 	start, cur := msg.CreatedAt, msg.CreatedAt
 	for j := i - 1; j >= 0; j-- {
+		if j >= len(m.messages) {
+			break
+		}
 		prev := m.messages[j]
 		if prev.CreatedAt.IsZero() || cur.Sub(prev.CreatedAt) > maxTurnRowGap {
 			break
@@ -3403,6 +3410,7 @@ func (m *Model) toolBody(msg ChatMessage, vpW int) string {
 		icon, fg = ">", theme.TextMute
 	case toolFailed:
 		icon, fg = "✗", theme.Danger
+	default:
 	}
 	style := theme.BaseStyle().Foreground(fg)
 	line := style.Render(icon + " " + msg.ToolName)

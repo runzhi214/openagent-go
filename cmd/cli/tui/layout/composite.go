@@ -100,6 +100,7 @@ func offsets(fg, bg string, xPos, yPos Position, xOff, yOff int) (int, int) {
 		x = halfBackgroundWidth - halfForegroundWidth
 	case Right:
 		x = lipgloss.Width(bg) - lipgloss.Width(fg)
+	default:
 	}
 
 	// Handle Y axis positioning
@@ -112,6 +113,7 @@ func offsets(fg, bg string, xPos, yPos Position, xOff, yOff int) (int, int) {
 		y = halfBackgroundHeight - halfForegroundHeight
 	case Bottom:
 		y = lipgloss.Height(bg) - lipgloss.Height(fg)
+	default:
 	}
 
 	return x + xOff, y + yOff

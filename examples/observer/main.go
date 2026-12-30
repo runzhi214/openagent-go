@@ -72,6 +72,7 @@ func (o *stageObserver) ObserveStage(ctx context.Context, event openagent.StageE
 			status = event.Err.Error()
 		}
 		fmt.Printf("[%s] ← leaving (%v) %s\n", event.Name, event.Duration.Round(time.Microsecond), status)
+	default:
 	}
 }
 

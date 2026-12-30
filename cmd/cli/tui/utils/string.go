@@ -92,6 +92,7 @@ func isControl(r rune) bool {
 	switch r {
 	case '\n', '\t':
 		return false
+	default:
 	}
 	return r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f)
 }

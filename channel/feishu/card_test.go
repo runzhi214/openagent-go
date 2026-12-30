@@ -167,6 +167,9 @@ func TestBuildCardWithApproval(t *testing.T) {
 	if n < 3 {
 		t.Fatalf("expected at least 3 elements, got %d", n)
 	}
+	if n-3 < 0 || n-3 >= len(elems) {
+		t.Fatalf("element index out of range: %d", n-3)
+	}
 	hr, _ := elems[n-3].(map[string]any)
 	if hr["tag"] != "hr" {
 		t.Errorf("expected hr before approval, got %v", hr["tag"])
