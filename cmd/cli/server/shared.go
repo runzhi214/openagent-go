@@ -717,7 +717,7 @@ Anti-patterns:
 - Do NOT take over the reviewer's job (evaluate quality, find problems).
 - Do NOT take over the researcher's job (web research).
 - Do NOT speculate without evidence.`,
-		Tools:    []string{"read", "ls", "grep", "shell", "pptx_read", "excel_read", "word_read"},
+		Tools:    []string{"read", "ls", "grep", "shell", "pptx_read", "excel_read"},
 		MaxTurns: 100,
 	}
 }
@@ -759,7 +759,7 @@ Anti-patterns:
 			"websearch", "webfetch",
 			"browser_navigate", "browser_screenshot", "browser_evaluate",
 			"read", "ls", "grep", "shell",
-			"pptx_read", "excel_read", "word_read",
+			"pptx_read", "excel_read",
 		},
 		MaxTurns: 100,
 	}
@@ -816,7 +816,7 @@ Anti-patterns:
 - Do NOT take over the explorer's job (collect and organize local information).
 - Do NOT take over the researcher's job (gather new external information).
 - Describe fixes in suggestions; do not produce the corrected content.`,
-		Tools:    []string{"read", "ls", "grep", "shell", "webfetch", "pptx_read", "excel_read", "word_read"},
+		Tools:    []string{"read", "ls", "grep", "shell", "webfetch", "pptx_read", "excel_read"},
 		MaxTurns: 100,
 	}
 }

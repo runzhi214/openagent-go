@@ -16,14 +16,12 @@ func officeToolError(toolName, text string) *openagent.ToolResult {
 	return openagent.ErrorResult(fmt.Errorf("%s: %s", toolName, text), false, "")
 }
 
-// NewOfficeTools returns the office tools (Word + Excel + PPT). workDir is
+// NewOfficeTools returns the office tools (Excel + PPT). workDir is
 // the workspace root used for relative-path resolution by all read and write
 // tools — relative output paths land in the workspace, not ~/Documents, so
 // the agent can read back what it just wrote.
 func NewOfficeTools(workDir string) []openagent.Tool {
 	return []openagent.Tool{
-		&wordReadTool{workDir: workDir},
-		&wordWriteTool{workDir: workDir},
 		&excelReadTool{workDir: workDir},
 		&excelWriteTool{workDir: workDir},
 		&pptxReadTool{workDir: workDir},

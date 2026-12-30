@@ -73,14 +73,14 @@ func TestFilterChildTools_ThreeSubAgents(t *testing.T) {
 		nameTool("browser_evaluate"),
 		// Office tools: read-side (kept by read-only sub-agents) + write-side
 		// (must be filtered out — sub-agents are read-only intent).
-		nameTool("pptx_read"), nameTool("excel_read"), nameTool("word_read"),
-		nameTool("pptx_write"), nameTool("excel_write"), nameTool("word_write"),
+		nameTool("pptx_read"), nameTool("excel_read"),
+		nameTool("pptx_write"), nameTool("excel_write"),
 		nameTool("explorer"), nameTool("researcher"), nameTool("reviewer"),
 	}
 	subAgentNames := map[string]bool{"explorer": true, "researcher": true, "reviewer": true}
 
-	officeRead := []string{"pptx_read", "excel_read", "word_read"}
-	officeWrite := []string{"pptx_write", "excel_write", "word_write"}
+	officeRead := []string{"pptx_read", "excel_read"}
+	officeWrite := []string{"pptx_write", "excel_write"}
 
 	cases := []struct {
 		name    string

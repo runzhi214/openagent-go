@@ -111,11 +111,11 @@ func ToolTitle(name string, args string) string {
 		if params.URL != "" {
 			return name + " " + StripURLQuery(params.URL)
 		}
-	case "pptx_read", "word_read", "excel_read":
+	case "pptx_read", "excel_read":
 		if params.Path != "" {
 			return name + " " + filepath.Base(params.Path)
 		}
-	case "pptx_write", "word_write", "excel_write":
+	case "pptx_write", "excel_write":
 		if params.Path != "" {
 			return name + " " + params.Path
 		}

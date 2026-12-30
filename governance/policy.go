@@ -330,9 +330,9 @@ func NewToolClassifier() *ToolClassifier {
 		// browser and stay Dangerous (require approval).
 		"browser_navigate": true, "browser_screenshot": true, "browser_evaluate": true,
 		"browser_use_snapshot": true, "browser_use_tabs": true,
-		// Office read-only tools: word_read/excel_read/pptx_read only read.
+		// Office read-only tools: excel_read/pptx_read only read.
 		// write/template_fill create files and stay Dangerous (require approval).
-		"word_read": true, "excel_read": true, "pptx_read": true,
+		"excel_read": true, "pptx_read": true,
 		// Sub-agent delegation: the delegation tool itself is a read-only
 		// dispatch (no side effect beyond what the child's own gated tools
 		// do). The child inherits the parent's policy/approver, so its tool
