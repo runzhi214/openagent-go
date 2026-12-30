@@ -37,7 +37,8 @@ func (s *Sandbox) confineAndRun(ctx context.Context, cmd openagent.Command) (ope
 		return s.unconfinedRun(ctx, cmd)
 	}
 
-	c := exec.Command("bwrap", args...)
+	c := exec.Command("bwrap")
+	c.Args = append(c.Args, args...)
 	c.Dir = s.workDir
 	for _, e := range cmd.Env {
 		c.Env = append(c.Env, e)
@@ -97,7 +98,8 @@ func (s *Sandbox) confineAndRunStream(ctx context.Context, cmd *openagent.Comman
 			return
 		}
 
-		c := exec.Command("bwrap", args...)
+		c := exec.Command("bwrap")
+		c.Args = append(c.Args, args...)
 		c.Dir = s.workDir
 		for _, e := range cmd.Env {
 			c.Env = append(c.Env, e)
@@ -124,25 +126,30 @@ func (s *Sandbox) confineAndRunStream(ctx context.Context, cmd *openagent.Comman
 		// when the process exits (ctx timeout → already streaming).
 		waitErrCh := make(chan error, 1)
 		go func() {
-			err := c.Wait()
+			var waitErr error
 			// Write exit code so the model can check it via read.
 			if cmd.ExitCodeW != nil {
 				code := 0
-				if ee, ok := err.(*exec.ExitError); ok {
-					code = ee.ExitCode()
-				} else if err != nil {
-					code = -1
+				if err := c.Wait(); err != nil {
+					waitErr = err
+					if ee, ok := err.(*exec.ExitError); ok {
+						code = ee.ExitCode()
+					} else {
+						code = -1
+					}
 				}
 				fmt.Fprintf(cmd.ExitCodeW, "%d", code)
+			} else if err := c.Wait(); err != nil {
+				waitErr = err
 			}
-			waitErrCh <- err
-			soutW.Close()
-			serrW.Close()
+			waitErrCh <- waitErr
+			closePipeQuietly(soutW)
+			closePipeQuietly(serrW)
 		}()
 		go func() {
 			<-ctx.Done()
-			soutW.Close()
-			serrW.Close()
+			closePipeQuietly(soutW)
+			closePipeQuietly(serrW)
 		}()
 
 		// Read stderr first line early so we can detect bwrap setup
@@ -232,7 +239,7 @@ func readLinesWithFirst(r io.Reader, ch chan<- openagent.ToolStreamChunk, done c
 		}:
 		default:
 		}
-		io.Copy(io.Discard, r)
+		drainQuietly(r)
 	}
 }
 

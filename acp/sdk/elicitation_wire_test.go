@@ -126,9 +126,12 @@ func TestElicitationWireRoundtrip(t *testing.T) {
 	go func() { _ = srv.RunTransport(ctx, stdoutW, stdinR) }()
 
 	go func() {
-		_, _ = io.WriteString(stdinW, `{"jsonrpc":"2.0","id":"1","method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"go"}]}}`+"\n")
+		testWriteString(stdinW, `{"jsonrpc":"2.0","id":"1","method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"go"}]}}`+"\n")
 	}()
-	t.Cleanup(func() { stdinW.Close(); stdoutW.Close() })
+	t.Cleanup(func() {
+		testCloseWriter(stdinW)
+		testCloseWriter(stdoutW)
+	})
 
 	sc := bufio.NewScanner(stdoutR)
 
@@ -142,7 +145,7 @@ func TestElicitationWireRoundtrip(t *testing.T) {
 			if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
 				continue
 			}
-			if m["method"] == "elicitation/create" {
+			if method, ok := m["method"]; ok && method == "elicitation/create" {
 				gotCh <- m
 				return
 			}
@@ -154,10 +157,7 @@ func TestElicitationWireRoundtrip(t *testing.T) {
 		t.Fatal("no elicitation/create received")
 	}
 
-	params, ok := elicit["params"].(map[string]any)
-	if !ok {
-		t.Fatalf("params = %#v", elicit["params"])
-	}
+	params := testMapObj(t, elicit, "params")
 	if params["sessionId"] != "s1" || params["mode"] != "form" || params["message"] != "wire test" {
 		t.Errorf("params = %#v, want sessionId s1 / mode form / message wire test", params)
 	}
@@ -166,9 +166,9 @@ func TestElicitationWireRoundtrip(t *testing.T) {
 	}
 
 	// Answer it like a real client would.
-	id := elicit["id"]
+	id := testMapValue(t, elicit, "id")
 	resp := `{"jsonrpc":"2.0","id":` + jsonNumber(id) + `,"result":{"action":"accept","content":{"name":"alice"}}}` + "\n"
-	go func() { _, _ = io.WriteString(stdinW, resp) }()
+	go func() { testWriteString(stdinW, resp) }()
 
 	select {
 	case <-h.done:
@@ -199,9 +199,12 @@ func TestElicitationCancelNotifies(t *testing.T) {
 	// JSON-RPC id) — the prompt ctx cancels, which cancels the in-flight
 	// ElicitationCreate, which must emit $/cancel_request to the client.
 	go func() {
-		_, _ = io.WriteString(stdinW, `{"jsonrpc":"2.0","id":"1","method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"go"}]}}`+"\n")
+		testWriteString(stdinW, `{"jsonrpc":"2.0","id":"1","method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"go"}]}}`+"\n")
 	}()
-	t.Cleanup(func() { stdinW.Close(); stdoutW.Close() })
+	t.Cleanup(func() {
+		testCloseWriter(stdinW)
+		testCloseWriter(stdoutW)
+	})
 	sc := bufio.NewScanner(stdoutR)
 	gotCh := make(chan struct{})
 	go func() {
@@ -210,7 +213,7 @@ func TestElicitationCancelNotifies(t *testing.T) {
 			if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
 				continue
 			}
-			if m["method"] == "elicitation/create" {
+			if method, ok := m["method"]; ok && method == "elicitation/create" {
 				close(gotCh)
 				return
 			}
@@ -221,7 +224,7 @@ func TestElicitationCancelNotifies(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("no elicitation/create received")
 	}
-	_, _ = io.WriteString(stdinW, `{"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":"1"}}`+"\n")
+	testWriteString(stdinW, `{"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":"1"}}`+"\n")
 
 	// The agent must now emit $/cancel_request with the request id.
 	sc2 := bufio.NewScanner(stdoutR)
@@ -236,10 +239,11 @@ func TestElicitationCancelNotifies(t *testing.T) {
 		if err := json.Unmarshal(sc2.Bytes(), &m); err != nil {
 			continue
 		}
-		if m["method"] == "$/cancel_request" {
-			p, _ := m["params"].(map[string]any)
-			if p == nil || p["requestId"] == nil {
-				t.Errorf("$/cancel_request params = %#v, want requestId", p)
+		if method, ok := m["method"]; ok && method == "$/cancel_request" {
+			rawParams, ok := m["params"]
+			p, pOK := rawParams.(map[string]any)
+			if !ok || !pOK || p == nil || p["requestId"] == nil {
+				t.Errorf("$/cancel_request params = %#v, want requestId", rawParams)
 			}
 			found = true
 		}
@@ -266,7 +270,7 @@ func TestUnknownAgentClientMethodRejected(t *testing.T) {
 	sess.SetClientRequestHandler(stub)
 
 	go func() {
-		_, _ = io.WriteString(agentOutW, `{"jsonrpc":"2.0","id":"5","method":"bogus/method","params":{}}`+"\n")
+		testWriteString(agentOutW, `{"jsonrpc":"2.0","id":"5","method":"bogus/method","params":{}}`+"\n")
 	}()
 
 	sc := bufio.NewScanner(clientInR)
@@ -279,7 +283,9 @@ func TestUnknownAgentClientMethodRejected(t *testing.T) {
 			if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
 				continue
 			}
-			if m["id"] != nil && m["error"] != nil {
+			idVal, idOK := m["id"]
+			errVal, errOK := m["error"]
+			if idOK && errOK && idVal != nil && errVal != nil {
 				respCh <- m
 				return
 			}
@@ -290,9 +296,10 @@ func TestUnknownAgentClientMethodRejected(t *testing.T) {
 	case <-deadline:
 		t.Fatal("no error response for unknown method")
 	}
-	errObj, _ := resp["error"].(map[string]any)
+	errRaw := testMapValue(t, resp, "error")
+	errObj, _ := errRaw.(map[string]any)
 	if errObj == nil || errObj["message"] == "" {
-		t.Errorf("error = %#v, want a message naming the unknown method", resp["error"])
+		t.Errorf("error = %#v, want a message naming the unknown method", errRaw)
 	}
 }
 
@@ -329,6 +336,9 @@ func (s *stubClientReqHandler) HandleElicitationCreate(context.Context, ElicitCr
 
 // jsonNumber marshals a JSON-RPC id (any) back to its raw form.
 func jsonNumber(id any) string {
-	b, _ := json.Marshal(id)
+	b, err := json.Marshal(id)
+	if err != nil {
+		return ""
+	}
 	return string(b)
 }

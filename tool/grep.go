@@ -24,7 +24,10 @@ type Grep struct {
 const maxPatternLen = 4096
 
 func NewGrep(workDir string) *Grep {
-	abs, _ := filepath.Abs(workDir)
+	abs, err := filepath.Abs(workDir)
+	if err != nil {
+		abs = workDir
+	}
 	return &Grep{workDir: abs}
 }
 
@@ -91,8 +94,8 @@ func (t *Grep) Execute(ctx context.Context, args json.RawMessage) *openagent.Too
 
 		// Glob filter.
 		if params.Glob != "" {
-			matched, _ := filepath.Match(params.Glob, d.Name())
-			if !matched {
+			matched, matchErr := filepath.Match(params.Glob, d.Name())
+			if matchErr != nil || !matched {
 				return nil
 			}
 		}
@@ -102,7 +105,10 @@ func (t *Grep) Execute(ctx context.Context, args json.RawMessage) *openagent.Too
 			return nil
 		}
 
-		rel, _ := filepath.Rel(t.workDir, path)
+		rel, relErr := filepath.Rel(t.workDir, path)
+		if relErr != nil {
+			rel = path
+		}
 
 		// grepFile handles open/close so the file is released immediately,
 		// not deferred until WalkDir returns.

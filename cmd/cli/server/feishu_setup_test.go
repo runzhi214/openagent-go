@@ -43,7 +43,7 @@ func TestSaveFeishuToSettingsPreservesOtherFields(t *testing.T) {
 		"provider":             map[string]any{"openai": map[string]any{"api_key": "sk-old"}},
 		"unknown_future_field": map[string]any{"keep": "me"},
 	}
-	data, _ := json.MarshalIndent(existing, "", "  ")
+	data := testMustJSONIndent(t, existing, "", "  ")
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -62,21 +62,23 @@ func TestSaveFeishuToSettingsPreservesOtherFields(t *testing.T) {
 	}
 	// Unknown / unrelated fields survive (valid JSON, same content).
 	var unknown map[string]string
-	if err := json.Unmarshal(got["unknown_future_field"], &unknown); err != nil {
-		t.Fatalf("unknown field mangled: %s (%v)", got["unknown_future_field"], err)
+	unknownRaw := testMapValue(t, got, "unknown_future_field")
+	if err := json.Unmarshal(unknownRaw, &unknown); err != nil {
+		t.Fatalf("unknown field mangled: %s (%v)", unknownRaw, err)
 	}
-	if unknown["keep"] != "me" {
+	if keep := testMapValue(t, unknown, "keep"); keep != "me" {
 		t.Fatalf("unknown field content lost: %+v", unknown)
 	}
-	if !json.Valid(got["provider"]) {
-		t.Fatalf("provider field mangled: %s", got["provider"])
+	providerRaw := testMapValue(t, got, "provider")
+	if !json.Valid(providerRaw) {
+		t.Fatalf("provider field mangled: %s", providerRaw)
 	}
 	// channels.feishu carries the new credentials.
 	var channels map[string]struct {
 		AppID     string `json:"app_id"`
 		AppSecret string `json:"app_secret"`
 	}
-	if err := json.Unmarshal(got["channels"], &channels); err != nil {
+	if err := json.Unmarshal(testMapValue(t, got, "channels"), &channels); err != nil {
 		t.Fatalf("channels not valid: %v", err)
 	}
 	feishu, ok := channels["feishu"]
@@ -186,7 +188,7 @@ func TestClearCredentialsPreservesOtherFields(t *testing.T) {
 			"slack":  map[string]string{"token": "xoxb"},
 		},
 	}
-	data, _ := json.MarshalIndent(existing, "", "  ")
+	data := testMustJSONIndent(t, existing, "", "  ")
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +215,7 @@ func TestClearCredentialsPreservesOtherFields(t *testing.T) {
 	}
 	// feishu gone, slack preserved.
 	var channels map[string]json.RawMessage
-	if err := json.Unmarshal(got["channels"], &channels); err != nil {
+	if err := json.Unmarshal(testMapValue(t, got, "channels"), &channels); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := channels["feishu"]; ok {
@@ -223,7 +225,7 @@ func TestClearCredentialsPreservesOtherFields(t *testing.T) {
 		t.Fatal("channels.slack lost")
 	}
 	// Unrelated fields survive.
-	if !json.Valid(got["provider"]) {
+	if !json.Valid(testMapValue(t, got, "provider")) {
 		t.Fatal("provider mangled")
 	}
 }

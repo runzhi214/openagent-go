@@ -50,7 +50,7 @@ func TestGetDeploymentStatus_StateV4Address(t *testing.T) {
 	}
 
 	tool := &getDeploymentStatusTool{cfg: Config{DeploymentsDir: deploymentsDir}}
-	args, _ := json.Marshal(map[string]string{"deployment_id": depID})
+	args := testMustJSON(t, map[string]string{"deployment_id": depID})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("unexpected error: %v", result.Error)
@@ -92,7 +92,7 @@ func TestGetDeploymentStatus_NoStateFile(t *testing.T) {
 	depID := filepath.Base(dir)
 
 	tool := &getDeploymentStatusTool{cfg: Config{DeploymentsDir: deploymentsDir}}
-	args, _ := json.Marshal(map[string]string{"deployment_id": depID})
+	args := testMustJSON(t, map[string]string{"deployment_id": depID})
 	result := tool.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("expected error for missing state file")
@@ -148,7 +148,7 @@ func TestDestroyDeployment_InvalidID(t *testing.T) {
 	root := t.TempDir()
 	tool := &destroyDeploymentTool{cfg: Config{DeploymentsDir: root, DryRun: true}}
 	for _, id := range []string{"", "..", "../etc", "a/b"} {
-		args, _ := json.Marshal(map[string]string{"deployment_id": id})
+		args := testMustJSON(t, map[string]string{"deployment_id": id})
 		result := tool.Execute(context.Background(), args)
 		if result.Error == nil {
 			t.Errorf("invalid id %q should be rejected synchronously", id)
@@ -231,7 +231,7 @@ func TestApplyDeployment_InvalidID(t *testing.T) {
 	root := t.TempDir()
 	tool := &applyDeploymentTool{cfg: Config{DeploymentsDir: root, DryRun: true}}
 	for _, id := range []string{"", "..", "../etc", "a/b"} {
-		args, _ := json.Marshal(map[string]string{"deployment_id": id})
+		args := testMustJSON(t, map[string]string{"deployment_id": id})
 		result := tool.Execute(context.Background(), args)
 		if result.Error == nil {
 			t.Errorf("invalid id %q should be rejected synchronously", id)
@@ -266,7 +266,7 @@ func TestGetDeploymentStatus_WithOutputs(t *testing.T) {
 	}
 
 	tool := &getDeploymentStatusTool{cfg: Config{DeploymentsDir: deploymentsDir}}
-	args, _ := json.Marshal(map[string]string{"deployment_id": depID})
+	args := testMustJSON(t, map[string]string{"deployment_id": depID})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("unexpected error: %v", result.Error)
@@ -379,7 +379,7 @@ func TestApplyDeployment_AsyncStateGateFailure(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -413,7 +413,7 @@ func TestApplyDeployment_AsyncCostGateFailure(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -449,7 +449,7 @@ func TestApplyDeployment_AsyncDryRunSuccess(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -475,7 +475,7 @@ func TestDestroyDeployment_AsyncNonexistentFailure(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-ghost"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-ghost"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -508,7 +508,7 @@ func TestDestroyDeployment_AsyncDryRunSuccess(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -541,7 +541,7 @@ func TestApplyDestroy_AsyncSupersession(t *testing.T) {
 	applyTool := &applyDeploymentTool{cfg: cfg}
 	destroyTool := &destroyDeploymentTool{cfg: cfg}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 
 	// Both submit immediately; destroy supersedes apply (same deployment).
 	applyResult := applyTool.Execute(context.Background(), args)
@@ -584,7 +584,7 @@ func TestApplyDeployment_AppliedIsIdempotent(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -614,7 +614,7 @@ func TestApplyDeployment_DestroyedIsRejected(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	jobID := extractJobID(t, result.Content)
 
@@ -645,7 +645,7 @@ func TestDestroyDeployment_StateGateRejectsProposed(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	jobID := extractJobID(t, result.Content)
 
@@ -674,7 +674,7 @@ func TestDestroyDeployment_StateGateRejectsAlreadyDestroyed(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	jobID := extractJobID(t, result.Content)
 
@@ -695,7 +695,7 @@ func TestCheckDrift_InvalidID(t *testing.T) {
 	root := t.TempDir()
 	tool := &checkDriftTool{cfg: Config{DeploymentsDir: root, DryRun: true}}
 	for _, id := range []string{"", "..", "../etc", "a/b"} {
-		args, _ := json.Marshal(map[string]string{"deployment_id": id})
+		args := testMustJSON(t, map[string]string{"deployment_id": id})
 		result := tool.Execute(context.Background(), args)
 		if result.Error == nil {
 			t.Errorf("invalid id %q should be rejected synchronously", id)
@@ -719,7 +719,7 @@ func TestCheckDrift_StateGateRejectsNonApplied(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -751,7 +751,7 @@ func TestCheckDrift_StateGateRejectsDestroyed(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	jobID := extractJobID(t, result.Content)
 
@@ -779,7 +779,7 @@ func TestCheckDrift_StateGateRejectsMissingDag(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	jobID := extractJobID(t, result.Content)
 
@@ -808,7 +808,7 @@ func TestCheckDrift_DryRunClean(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -867,7 +867,7 @@ func TestCheckDrift_DoesNotInvalidateCost(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	jobID := extractJobID(t, result.Content)
 	job := pollJob(t, planner, jobID)
@@ -897,7 +897,7 @@ func TestCheckDrift_DoesNotChangeDagStatus(t *testing.T) {
 		DeploymentsDir: deploymentsDir, DryRun: true,
 	}}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	jobID := extractJobID(t, result.Content)
 	job := pollJob(t, planner, jobID)
@@ -995,7 +995,7 @@ func TestCheckDrift_PlanFnDrifted(t *testing.T) {
 		planFn: planFn,
 	}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		t.Fatalf("Execute should return job_id, got error: %v", result.Error)
@@ -1065,7 +1065,7 @@ func TestCheckDrift_PlanFnCheckFailed(t *testing.T) {
 		planFn: planFn,
 	}
 
-	args, _ := json.Marshal(map[string]string{"deployment_id": "d-001"})
+	args := testMustJSON(t, map[string]string{"deployment_id": "d-001"})
 	result := tool.Execute(context.Background(), args)
 	jobID := extractJobID(t, result.Content)
 	job := pollJob(t, planner, jobID)

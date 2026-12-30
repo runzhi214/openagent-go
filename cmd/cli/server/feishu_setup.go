@@ -85,7 +85,9 @@ func loadFeishuQR() (url, imgBase64 string, expiresAt int64) {
 		imgBase64 = string(b)
 	}
 	if b, err := os.ReadFile(expiresAtPath); err == nil {
-		expiresAt, _ = strconv.ParseInt(string(b), 10, 64)
+		if v, parseErr := strconv.ParseInt(string(b), 10, 64); parseErr == nil {
+			expiresAt = v
+		}
 	}
 	return url, imgBase64, expiresAt
 }
@@ -93,9 +95,9 @@ func loadFeishuQR() (url, imgBase64 string, expiresAt int64) {
 // clearFeishuQR removes the QR cache (registration finished, expired).
 func clearFeishuQR() {
 	urlPath, imgPath, expiresAtPath := feishuQRPath()
-	os.Remove(urlPath)
-	os.Remove(imgPath)
-	os.Remove(expiresAtPath)
+	removeFileQuietly(urlPath)
+	removeFileQuietly(imgPath)
+	removeFileQuietly(expiresAtPath)
 }
 
 // saveFeishuToSettings persists the feishu credentials into the settings

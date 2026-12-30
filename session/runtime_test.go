@@ -95,8 +95,12 @@ func TestSessionRuntime_Lifecycle(t *testing.T) {
 	}
 
 	// Add messages + checkpoint.
-	_ = msgs.Append(ctx, info.ID, openagent.UserMessage("hello"))
-	_ = msgs.Append(ctx, info.ID, openagent.UserMessage("world"))
+	if err := msgs.Append(ctx, info.ID, openagent.UserMessage("hello")); err != nil {
+		t.Fatalf("Append hello: %v", err)
+	}
+	if err := msgs.Append(ctx, info.ID, openagent.UserMessage("world")); err != nil {
+		t.Fatalf("Append world: %v", err)
+	}
 	if err := rt.Checkpoint(ctx, info.ID); err != nil {
 		t.Fatalf("Checkpoint: %v", err)
 	}

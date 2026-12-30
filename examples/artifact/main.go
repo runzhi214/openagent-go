@@ -74,13 +74,17 @@ func (h *ArtifactHook) OnToolEnd(ctx context.Context, tool openagent.FunctionDef
 	}
 
 	dir := filepath.Join(opentool.ArtifactRoot(), session.ID)
-	_ = os.MkdirAll(dir, 0o700)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
 
 	name := fmt.Sprintf("%s_%d.txt", tool.Name, time.Now().UnixNano())
 	path := filepath.Join(dir, name)
 
 	raw := result.Content
-	_ = os.WriteFile(path, []byte(raw), 0o600)
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		return
+	}
 
 	// Replace the result with a terse pointer. The model is smart enough
 	// to read/grep the file when it needs details. No AI summarisation.

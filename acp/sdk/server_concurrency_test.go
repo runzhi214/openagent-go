@@ -133,7 +133,7 @@ func TestPromptDoesNotDeadlockOnSlowReader(t *testing.T) {
 	go func() {
 		defer stdinW.Close()
 		req := `{"jsonrpc":"2.0","id":"1","method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"hi"}]}}` + "\n"
-		_, _ = io.WriteString(stdinW, req)
+		testWriteString(stdinW, req)
 	}()
 
 	// Slowly drain stdout in the background — slower than production.
@@ -189,7 +189,7 @@ func TestOrderingNotificationsBeforeResponse(t *testing.T) {
 	go func() {
 		defer stdinW.Close()
 		req := `{"jsonrpc":"2.0","id":"1","method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"hi"}]}}` + "\n"
-		_, _ = io.WriteString(stdinW, req)
+		testWriteString(stdinW, req)
 	}()
 
 	// h.promptDone signals that OnPrompt returned. handlePrompt (running

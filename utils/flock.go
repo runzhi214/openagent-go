@@ -2,6 +2,7 @@ package utils
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 )
 
@@ -32,7 +33,9 @@ func AcquireFileLock(path string) (*FileLock, error) {
 		return nil, fmt.Errorf("file lock: open %s: %w", path, err)
 	}
 	if err := lockFile(f); err != nil {
-		f.Close()
+		if closeErr := f.Close(); closeErr != nil {
+			slog.Debug("file lock: close failed", "path", path, "error", closeErr)
+		}
 		return nil, fmt.Errorf("file lock: %s is held by another process: %w", path, err)
 	}
 	return &FileLock{f: f}, nil
@@ -44,10 +47,16 @@ func (l *FileLock) WritePID() {
 	if l == nil || l.f == nil {
 		return
 	}
-	_, _ = l.f.Seek(0, 0)
-	_ = l.f.Truncate(0)
+	if _, err := l.f.Seek(0, 0); err != nil {
+		slog.Debug("file lock: seek failed", "error", err)
+	}
+	if err := l.f.Truncate(0); err != nil {
+		slog.Debug("file lock: truncate failed", "error", err)
+	}
 	_, _ = fmt.Fprintf(l.f, "%d\n", os.Getpid())
-	_ = l.f.Sync()
+	if err := l.f.Sync(); err != nil {
+		slog.Debug("file lock: sync failed", "error", err)
+	}
 }
 
 // Release releases the lock (idempotent).
@@ -56,6 +65,8 @@ func (l *FileLock) Release() {
 		return
 	}
 	unlockFile(l.f)
-	_ = l.f.Close()
+	if err := l.f.Close(); err != nil {
+		slog.Debug("file lock: release close failed", "error", err)
+	}
 	l.f = nil
 }

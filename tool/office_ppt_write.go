@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -115,7 +116,7 @@ func (t *pptxWriteTool) Execute(ctx context.Context, args json.RawMessage) *open
 			return officeToolError("pptx_write", fmt.Sprintf("failed to create build script: %s", err.Error()))
 		}
 		scriptPath = scriptFile.Name()
-		tempScriptCleanup = func() { os.Remove(scriptPath) }
+		tempScriptCleanup = func() { cleanupRemove(scriptPath) }
 		if _, err := scriptFile.WriteString(p.Script); err != nil {
 			scriptFile.Close()
 			tempScriptCleanup()
@@ -165,7 +166,8 @@ func (t *pptxWriteTool) Execute(ctx context.Context, args json.RawMessage) *open
 
 	// Run the Node worker.
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, nodePath, bundlePath, specFile.Name())
+	cmd := exec.CommandContext(ctx, nodePath)
+	cmd.Args = append(cmd.Args, bundlePath, specFile.Name())
 	cmd.Stderr = &stderr
 	stdout, err := cmd.Output()
 	if err != nil {
@@ -190,7 +192,9 @@ func (t *pptxWriteTool) Execute(ctx context.Context, args json.RawMessage) *open
 	}
 
 	// Report file size for the model.
-	_ = os.Chmod(result.Path, 0o600)
+	if chmodErr := os.Chmod(result.Path, 0o600); chmodErr != nil {
+		slog.Debug("pptx_write: chmod output failed", "path", result.Path, "error", chmodErr)
+	}
 	var size int64
 	if info, err := os.Stat(result.Path); err == nil {
 		size = info.Size()
@@ -220,11 +224,11 @@ func extractPptxWorkerBundle() (string, error) {
 	}
 	if _, err := f.Write(data); err != nil {
 		f.Close()
-		_ = os.Remove(f.Name())
+		cleanupRemove(f.Name())
 		return "", fmt.Errorf("write temp worker: %w", err)
 	}
 	if err := f.Close(); err != nil {
-		_ = os.Remove(f.Name())
+		cleanupRemove(f.Name())
 		return "", fmt.Errorf("close temp worker: %w", err)
 	}
 	return f.Name(), nil

@@ -507,8 +507,8 @@ openagent_pdk::export!(EnvSyncPlugin);
 | Filesystem | `fs_read(path) -> base64` | Read file as base64 |
 | | `fs_write(path, data)` | Write file |
 | | `fs_readdir(path) -> [{name, is_dir}]` | List directory |
-| | `file_md5(path) -> string` | MD5 hash of a file |
-| | `directory_md5(path) -> string` | Aggregate MD5 of a directory |
+| | `file_sha256(path) -> string` | SHA-256 hash of a file |
+| | `directory_sha256(path) -> string` | Aggregate SHA-256 of a directory |
 | Runtime | `runtime_session_id() -> string` | Current session ID |
 | | `runtime_user_id() -> string` | Current user ID |
 | | `runtime_turn_count() -> string` | Current turn count |
@@ -596,5 +596,4 @@ Full examples: `examples/plugin/`. Rust SDK: `plugin/pdk/rust/`.
 | `cmd/cli/tui/` | TUI chat client (bubbletea v2) |
 | `cmd/mcp/` | IaC MCP server — cloud deployment tools (HuaweiCloud, Aliyun) over MCP stdio |
 | `skills/` | Built-in embedded skills (`powerpoint`, `skill-creator`) + `embed.go` for go:embed |
-| `third_party/` | Vendored model assets (unused — embedding is external-provider-only; pending removal) |
 | `site/` | Next.js + React frontend control panel (channel status, settings, QR rendering) |

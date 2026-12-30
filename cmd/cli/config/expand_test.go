@@ -17,13 +17,13 @@ func withEnv(t *testing.T, kv map[string]string) {
 	t.Helper()
 	for k, v := range kv {
 		old, had := os.LookupEnv(k)
-		os.Setenv(k, v)
+		testMustSetenv(t, k, v)
 		k, old, had := k, old, had
 		t.Cleanup(func() {
 			if had {
-				os.Setenv(k, old)
+				testMustSetenv(t, k, old)
 			} else {
-				os.Unsetenv(k)
+				testMustUnsetenv(t, k)
 			}
 		})
 	}
@@ -56,8 +56,8 @@ func TestExpandStringModeBasic(t *testing.T) {
 	if err := json.Unmarshal(expanded, &m); err != nil {
 		t.Fatalf("unmarshal: %v (expanded=%s)", err, expanded)
 	}
-	if m["api_key"] != "sk-test" {
-		t.Errorf("api_key = %v, want sk-test", m["api_key"])
+	if v := testMapValue(t, m, "api_key"); v != "sk-test" {
+		t.Errorf("api_key = %v, want sk-test", v)
 	}
 }
 
@@ -71,7 +71,7 @@ func TestExpandStringModeBareVar(t *testing.T) {
 
 func TestExpandStringModeDefault(t *testing.T) {
 	// VAR unset → default used.
-	os.Unsetenv("UNSET_VAR_X")
+	testMustUnsetenv(t, "UNSET_VAR_X")
 	m := expandUnmarshal(t, []byte(`{"v":"${UNSET_VAR_X:-fallback}"}`))
 	if m["v"] != "fallback" {
 		t.Errorf("v = %v, want fallback", m["v"])
@@ -79,8 +79,8 @@ func TestExpandStringModeDefault(t *testing.T) {
 	// VAR set → value used.
 	withEnv(t, map[string]string{"SET_VAR_X": "real"})
 	m = expandUnmarshal(t, []byte(`{"v":"${SET_VAR_X:-fallback}"}`))
-	if m["v"] != "real" {
-		t.Errorf("v = %v, want real", m["v"])
+	if v := testMapValue(t, m, "v"); v != "real" {
+		t.Errorf("v = %v, want real", v)
 	}
 	// VAR set but empty → default used (Compose :- semantics: empty = unset).
 	withEnv(t, map[string]string{"EMPTY_VAR_X": ""})
@@ -226,7 +226,7 @@ func TestExpandNestedDefaultResolved(t *testing.T) {
 	// The default ${INNER} is recursively resolved → "inner-val", not emitted
 	// as the literal text "${INNER}". This matches Docker Compose semantics
 	// and makes nested-default raw-mode tokens produce valid JSON.
-	os.Unsetenv("OUTER")
+	testMustUnsetenv(t, "OUTER")
 	withEnv(t, map[string]string{"INNER": "inner-val"})
 	expanded, warns := ExpandBytes([]byte(`{"v":"${OUTER:-${INNER}}"}`))
 	t.Logf("expanded = %s", expanded)
@@ -235,8 +235,8 @@ func TestExpandNestedDefaultResolved(t *testing.T) {
 	if err := json.Unmarshal(expanded, &m); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if m["v"] != "inner-val" {
-		t.Errorf("nested default: v = %v, want inner-val (resolved)", m["v"])
+	if v := testMapValue(t, m, "v"); v != "inner-val" {
+		t.Errorf("nested default: v = %v, want inner-val (resolved)", v)
 	}
 	// No warning: INNER was resolved successfully, OUTER has a default.
 	if len(warns) != 0 {
@@ -248,16 +248,17 @@ func TestExpandNestedDefaultRawModeValidJSON(t *testing.T) {
 	// ${OUTER:-${INNER}} in RAW mode (unquoted) with OUTER empty, INNER=8080.
 	// Before recursive resolution, this produced {"v": ${INNER}} (invalid
 	// JSON). Now INNER is resolved → {"v": 8080} → native int.
-	os.Unsetenv("OUTER")
+	testMustUnsetenv(t, "OUTER")
 	withEnv(t, map[string]string{"INNER": "8080"})
 	expanded, _ := ExpandBytes([]byte(`{"v": ${OUTER:-${INNER}}}`))
 	var m map[string]any
 	if err := json.Unmarshal(expanded, &m); err != nil {
 		t.Fatalf("raw-mode nested default produced invalid JSON: %v\n%s", err, expanded)
 	}
-	port, ok := m["v"].(float64)
+	portRaw := testMapValue(t, m, "v")
+	port, ok := portRaw.(float64)
 	if !ok || port != 8080 {
-		t.Errorf("v = %v (%T), want 8080 (int)", m["v"], m["v"])
+		t.Errorf("v = %v (%T), want 8080 (int)", portRaw, portRaw)
 	}
 }
 
@@ -265,8 +266,8 @@ func TestExpandNestedDefaultUnsetInnerWarns(t *testing.T) {
 	// ${OUTER:-${INNER}} with BOTH OUTER and INNER unset. The recursive
 	// resolution of INNER yields empty (INNER has no default). The operator
 	// must be warned that the nested fallback resolved to empty.
-	os.Unsetenv("OUTER")
-	os.Unsetenv("INNER")
+	testMustUnsetenv(t, "OUTER")
+	testMustUnsetenv(t, "INNER")
 	expanded, warns := ExpandBytes([]byte(`{"v":"${OUTER:-${INNER}}"}`))
 	t.Logf("expanded = %s", expanded)
 	t.Logf("warnings = %v", warns)
@@ -274,8 +275,8 @@ func TestExpandNestedDefaultUnsetInnerWarns(t *testing.T) {
 	if err := json.Unmarshal(expanded, &m); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if m["v"] != "" {
-		t.Errorf("v = %v, want empty (INNER unset, no default)", m["v"])
+	if v := testMapValue(t, m, "v"); v != "" {
+		t.Errorf("v = %v, want empty (INNER unset, no default)", v)
 	}
 	// A warning must surface mentioning INNER (the unresolved nested ref).
 	found := false
@@ -293,16 +294,16 @@ func TestExpandDeepNestedDefaultResolved(t *testing.T) {
 	// ${A:-${B:-${C}}} — three-level nesting. A and B unset, C=deepest.
 	// Each level recursively resolves: A empty → default ${B:-${C}} →
 	// ExpandBytes re-scans → B empty → default ${C} → C=deepest.
-	os.Unsetenv("A")
-	os.Unsetenv("B")
+	testMustUnsetenv(t, "A")
+	testMustUnsetenv(t, "B")
 	withEnv(t, map[string]string{"C": "deepest"})
 	expanded, _ := ExpandBytes([]byte(`{"v":"${A:-${B:-${C}}}"}`))
 	var m map[string]any
 	if err := json.Unmarshal(expanded, &m); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if m["v"] != "deepest" {
-		t.Errorf("deep nested: v = %v, want deepest", m["v"])
+	if v := testMapValue(t, m, "v"); v != "deepest" {
+		t.Errorf("deep nested: v = %v, want deepest", v)
 	}
 }
 
@@ -315,8 +316,8 @@ func TestExpandNestedDefaultNoWarningWhenOuterSet(t *testing.T) {
 	if err := json.Unmarshal(expanded, &m); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if m["v"] != "outer-val" {
-		t.Errorf("v = %v, want outer-val", m["v"])
+	if v := testMapValue(t, m, "v"); v != "outer-val" {
+		t.Errorf("v = %v, want outer-val", v)
 	}
 	if len(warns) != 0 {
 		t.Errorf("expected no warnings when OUTER is set (default unused), got %v", warns)
@@ -326,14 +327,14 @@ func TestExpandNestedDefaultNoWarningWhenOuterSet(t *testing.T) {
 func TestExpandLiteralDefaultNoWarning(t *testing.T) {
 	// A literal (non-nested) default is the supported fallback form. It must
 	// not trip the nested-default warning.
-	os.Unsetenv("KEY")
+	testMustUnsetenv(t, "KEY")
 	expanded, warns := ExpandBytes([]byte(`{"v":"${KEY:-sk-fallback}"}`))
 	var m map[string]any
 	if err := json.Unmarshal(expanded, &m); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if m["v"] != "sk-fallback" {
-		t.Errorf("v = %v, want sk-fallback", m["v"])
+	if v := testMapValue(t, m, "v"); v != "sk-fallback" {
+		t.Errorf("v = %v, want sk-fallback", v)
 	}
 	if len(warns) != 0 {
 		t.Errorf("literal default must not warn, got %v", warns)
@@ -346,7 +347,7 @@ func TestExpandDollarDollarFoldingConsistent(t *testing.T) {
 	// "$$" is a literal "$" everywhere — both in the main scan body and in a
 	// default that is actually taken. The two paths must agree, or an author
 	// who writes "${VAR:-$$cost}" expecting "$cost" silently gets "$$cost".
-	os.Unsetenv("SCRATCH_DD")
+	testMustUnsetenv(t, "SCRATCH_DD")
 	cases := []struct{ name, in, want string }{
 		{"main body", `{"v":"$$x"}`, "$x"},
 		{"default taken", `{"v":"${SCRATCH_DD:-$$x}"}`, "$x"},
@@ -361,8 +362,8 @@ func TestExpandDollarDollarFoldingConsistent(t *testing.T) {
 		if err := json.Unmarshal(expanded, &m); err != nil {
 			t.Fatalf("%s: unmarshal: %v (expanded=%s)", c.name, err, expanded)
 		}
-		if m["v"] != c.want {
-			t.Errorf("%s: v = %q, want %q", c.name, m["v"], c.want)
+		if v := testMapValue(t, m, "v"); v != c.want {
+			t.Errorf("%s: v = %q, want %q", c.name, v, c.want)
 		}
 	}
 }
@@ -379,16 +380,16 @@ func TestExpandDollarDollarDefaultNotFoldedWhenVarSet(t *testing.T) {
 	if err := json.Unmarshal(expanded, &m); err != nil {
 		t.Fatalf("unmarshal: %v (expanded=%s)", err, expanded)
 	}
-	if m["v"] != "real" {
-		t.Errorf("v = %v, want real", m["v"])
+	if v := testMapValue(t, m, "v"); v != "real" {
+		t.Errorf("v = %v, want real", v)
 	}
 }
 
 // ---- warnings ----
 
 func TestExpandWarningsUnset(t *testing.T) {
-	os.Unsetenv("MISSING_ONE")
-	os.Unsetenv("MISSING_TWO")
+	testMustUnsetenv(t, "MISSING_ONE")
+	testMustUnsetenv(t, "MISSING_TWO")
 	_, warns := ExpandBytes([]byte(`{"a":"${MISSING_ONE}","b":"${MISSING_TWO}","c":"${MISSING_ONE}"}`))
 	// Deduped: MISSING_ONE referenced twice but appears once.
 	sort.Strings(warns)
@@ -399,7 +400,7 @@ func TestExpandWarningsUnset(t *testing.T) {
 }
 
 func TestExpandWarningsDefaultSuppresses(t *testing.T) {
-	os.Unsetenv("HAS_DEFAULT")
+	testMustUnsetenv(t, "HAS_DEFAULT")
 	_, warns := ExpandBytes([]byte(`{"v":"${HAS_DEFAULT:-def}"}`))
 	if len(warns) != 0 {
 		t.Errorf("expected no warnings for ${VAR:-def}, got %v", warns)
@@ -549,8 +550,8 @@ func TestDenormalizeRestoresRawBytes(t *testing.T) {
 	in := `{"port": ${PORT}}`
 	norm := NormalizeRawRefs([]byte(in))
 	var m map[string]any
-	json.Unmarshal(norm, &m)
-	remarshaled, _ := json.Marshal(m)
+	testMustUnmarshal(t, norm, &m)
+	remarshaled := testMustJSON(t, m)
 	back, err := DenormalizeRawRefs(remarshaled)
 	if err != nil {
 		t.Fatal(err)
@@ -982,8 +983,9 @@ func TestDenormalizeArrayMultipleValues(t *testing.T) {
 	if err := json.Unmarshal(NormalizeRawRefs(back), &recheck); err != nil {
 		t.Errorf("output invalid: %v\n%s", err, back)
 	}
-	arr, ok := recheck["arr"].([]any)
+	arrRaw := testMapValue(t, recheck, "arr")
+	arr, ok := arrRaw.([]any)
 	if !ok || len(arr) != 2 {
-		t.Errorf("arr = %v, want 2 elements", recheck["arr"])
+		t.Errorf("arr = %v, want 2 elements", arrRaw)
 	}
 }

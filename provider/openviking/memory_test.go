@@ -26,7 +26,7 @@ func TestRecall_EndpointAndParsing(t *testing.T) {
 	mux.HandleFunc("/api/v1/search/recall", func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
 		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &gotBody)
+		testMustUnmarshal(t, raw, &gotBody)
 		resp := map[string]any{
 			"status": "ok",
 			"result": map[string]any{
@@ -59,7 +59,7 @@ func TestRecall_EndpointAndParsing(t *testing.T) {
 			},
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(resp)
+		testEncodeJSON(w, resp)
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -134,8 +134,8 @@ func TestRecall_DefaultQuotas(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/search/recall", func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &gotBody)
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		testMustUnmarshal(t, raw, &gotBody)
+		testEncodeJSON(w, map[string]any{
 			"status": "ok",
 			"result": map[string]any{"entries": []any{}, "rendered": "", "stats": map[string]any{}},
 		})
@@ -175,7 +175,7 @@ func TestRecall_DefaultQuotas(t *testing.T) {
 func TestRecall_EmptyEntries(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/search/recall", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		testEncodeJSON(w, map[string]any{
 			"status": "ok",
 			"result": map[string]any{"entries": []any{}, "rendered": "", "stats": map[string]any{}},
 		})
@@ -203,7 +203,7 @@ func TestRecall_EmptyEntries(t *testing.T) {
 func TestRecall_URIFallback(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/search/recall", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		testEncodeJSON(w, map[string]any{
 			"status": "ok",
 			"result": map[string]any{
 				"entries": []map[string]any{
@@ -276,15 +276,22 @@ func newSessionMockServer() *sessionMockServer {
 			s.createCount++
 			var body map[string]any
 			raw, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(raw, &body)
+			if err := json.Unmarshal(raw, &body); err != nil {
+				return
+			}
 			s.mu.Unlock()
 
 			w.Header().Set("Content-Type", "application/json")
-			sid, _ := body["session_id"].(string)
+			sid := ""
+			if raw, ok := body["session_id"]; ok {
+				if s, ok := raw.(string); ok {
+					sid = s
+				}
+			}
 			if sid == "" {
 				sid = "test-session"
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{"session_id": sid},
 			})
@@ -306,14 +313,14 @@ func newSessionMockServer() *sessionMockServer {
 			if !exists {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusNotFound)
-				_ = json.NewEncoder(w).Encode(map[string]any{
+				testEncodeJSON(w, map[string]any{
 					"status": "error",
 					"error":  map[string]any{"code": "NOT_FOUND", "message": "session not found"},
 				})
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{
 					"session_id":     "test-session",
@@ -330,14 +337,16 @@ func newSessionMockServer() *sessionMockServer {
 			s.addMsgCallCount++
 			var body map[string]any
 			raw, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(raw, &body)
+			if err := json.Unmarshal(raw, &body); err != nil {
+				return
+			}
 			s.addMsgBodies = append(s.addMsgBodies, body)
 			pt := s.pendingTokens
 			if s.addMsgStatus == 404 && s.addMsgCallCount == 1 {
 				s.mu.Unlock()
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusNotFound)
-				_ = json.NewEncoder(w).Encode(map[string]any{
+				testEncodeJSON(w, map[string]any{
 					"status": "error",
 					"error":  map[string]any{"code": "NOT_FOUND", "message": "session expired"},
 				})
@@ -345,8 +354,12 @@ func newSessionMockServer() *sessionMockServer {
 			}
 			// Server truth: one live message per message in the batch
 			// (not per request).
-			if msgs, ok := body["messages"].([]any); ok {
-				s.liveMsgCount += len(msgs)
+			if msgsRaw, ok := body["messages"]; ok {
+				if msgs, ok := msgsRaw.([]any); ok {
+					s.liveMsgCount += len(msgs)
+				} else {
+					s.liveMsgCount++
+				}
 			} else {
 				s.liveMsgCount++
 			}
@@ -354,7 +367,7 @@ func newSessionMockServer() *sessionMockServer {
 			s.mu.Unlock()
 
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{
 					"session_id":     "test-session",
@@ -370,14 +383,16 @@ func newSessionMockServer() *sessionMockServer {
 			s.commitCount++
 			var body map[string]any
 			raw, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(raw, &body)
+			if err := json.Unmarshal(raw, &body); err != nil {
+				return
+			}
 			s.commitBodies = append(s.commitBodies, body)
 			s.commitSessions = append(s.commitSessions, path)
 			s.liveMsgCount = 0 // keep_recent_count=0 archives everything
 			s.mu.Unlock()
 
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{"task_id": "task-1", "archived": true},
 			})
@@ -573,8 +588,14 @@ func TestStore_RoleUserAndNoPeerID(t *testing.T) {
 	if len(srv.addMsgBodies) != 1 {
 		t.Fatalf("add_message count = %d, want 1", len(srv.addMsgBodies))
 	}
-	msgs := srv.addMsgBodies[0]["messages"].([]any)
-	msg := msgs[0].(map[string]any)
+	msgs, ok := srv.addMsgBodies[0]["messages"].([]any)
+	if !ok || len(msgs) == 0 {
+		t.Fatalf("messages is %T, want non-empty []any", srv.addMsgBodies[0]["messages"])
+	}
+	msg, ok := msgs[0].(map[string]any)
+	if !ok {
+		t.Fatalf("messages[0] is %T, want map[string]any", msgs[0])
+	}
 	if msg["role"] != "user" {
 		t.Errorf("role = %v, want user", msg["role"])
 	}
@@ -606,7 +627,14 @@ func TestStore_NoUserIDStillNoPeerID(t *testing.T) {
 	if len(srv.addMsgBodies) != 1 {
 		t.Fatalf("add_message count = %d, want 1", len(srv.addMsgBodies))
 	}
-	msg := srv.addMsgBodies[0]["messages"].([]any)[0].(map[string]any)
+	msgs, ok := srv.addMsgBodies[0]["messages"].([]any)
+	if !ok || len(msgs) == 0 {
+		t.Fatalf("messages is %T, want non-empty []any", srv.addMsgBodies[0]["messages"])
+	}
+	msg, ok := msgs[0].(map[string]any)
+	if !ok {
+		t.Fatalf("messages[0] is %T, want map[string]any", msgs[0])
+	}
 	if _, hasPeerID := msg["peer_id"]; hasPeerID {
 		t.Errorf("user message must not carry peer_id, got %v", msg["peer_id"])
 	}
@@ -772,9 +800,9 @@ func TestStore_MemoryPolicyAtCreation(t *testing.T) {
 	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/sessions" {
 			raw, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(raw, &createBody)
+			testMustUnmarshal(t, raw, &createBody)
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{"session_id": "test-session"},
 			})
@@ -783,7 +811,7 @@ func TestStore_MemoryPolicyAtCreation(t *testing.T) {
 		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/sessions/") {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "error",
 				"error":  map[string]any{"code": "NOT_FOUND", "message": "not found"},
 			})
@@ -791,7 +819,7 @@ func TestStore_MemoryPolicyAtCreation(t *testing.T) {
 		}
 		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/messages/batch") {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{"pending_tokens": 100},
 			})
@@ -813,17 +841,16 @@ func TestStore_MemoryPolicyAtCreation(t *testing.T) {
 	if createBody == nil {
 		t.Fatal("create session body not captured")
 	}
-	mp, ok := createBody["memory_policy"].(map[string]any)
-	if !ok {
-		t.Fatalf("memory_policy not in create body: %v", createBody)
+	mp := testMapObj(t, createBody, "memory_policy")
+	selfRaw := testMapValue(t, mp, "self")
+	self, ok := selfRaw.(map[string]any)
+	if !ok || testMapValue(t, self, "enabled") != true {
+		t.Errorf("memory_policy.self.enabled = %v, want true", selfRaw)
 	}
-	self, ok := mp["self"].(map[string]any)
-	if !ok || self["enabled"] != true {
-		t.Errorf("memory_policy.self.enabled = %v, want true", self["enabled"])
-	}
-	peer, ok := mp["peer"].(map[string]any)
-	if !ok || peer["enabled"] != false {
-		t.Errorf("memory_policy.peer.enabled = %v, want false", peer["enabled"])
+	peerRaw := testMapValue(t, mp, "peer")
+	peer, ok := peerRaw.(map[string]any)
+	if !ok || testMapValue(t, peer, "enabled") != false {
+		t.Errorf("memory_policy.peer.enabled = %v, want false", peerRaw)
 	}
 }
 

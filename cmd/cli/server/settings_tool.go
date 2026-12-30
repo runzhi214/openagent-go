@@ -55,7 +55,7 @@ const settingsSchemaDoc = `CONFIG SCHEMA (hot-reloadable groups — object keys 
   "provider": {                        // OBJECT keyed by provider name
     "openai": {
       "api_key": "sk-...",             // or ${ENV_VAR} (preferred for secrets)
-      "base_url": "https://api.openai.com/v1",
+      "base_url": "https://your-provider.invalid/v1",
       "models": ["gpt-4o", {"id": "qwen-128k", "max_input_tokens": 128000, "max_output_tokens": 8192, "input_cost_per_million": 1, "input_cache_cost_per_million": 0.1, "output_cost_per_million": 2}]
     }
   },

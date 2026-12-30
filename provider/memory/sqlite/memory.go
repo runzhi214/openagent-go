@@ -45,12 +45,16 @@ func New(path string) (*Memory, error) {
 	}
 	m := &Memory{db: db}
 	if err := m.migrate(); err != nil {
-		db.Close()
+		if closeErr := db.Close(); closeErr != nil {
+			slog.Warn("sqlite knowledge: close after migrate failed", "error", closeErr)
+		}
 		return nil, err
 	}
 	for _, p := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Chmod(p, 0o600); err != nil && !os.IsNotExist(err) {
-			db.Close()
+			if closeErr := db.Close(); closeErr != nil {
+				slog.Warn("sqlite knowledge: close after chmod failed", "error", closeErr)
+			}
 			return nil, fmt.Errorf("sqlite knowledge: chmod %s: %w", p, err)
 		}
 	}
@@ -139,7 +143,11 @@ func (m *Memory) Store(ctx context.Context, scope ctxpkg.ContextScope, item ctxp
 	if err != nil {
 		return fmt.Errorf("sqlite knowledge store: %w", err)
 	}
-	id, _ = res.LastInsertId()
+	insertID, err := res.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("sqlite knowledge store: last insert id: %w", err)
+	}
+	id = insertID
 
 	if id > 0 {
 		slog.Debug("knowledge stored (insert)", "id", id, "kind", item.Kind, "topic", item.Topic)

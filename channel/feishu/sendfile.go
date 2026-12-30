@@ -72,7 +72,10 @@ type SendFile struct {
 // NewSendFile creates a SendFile tool bound to a Channel (for API access)
 // and a workspace root (for path resolution).
 func NewSendFile(ch *Channel, workDir string) *SendFile {
-	abs, _ := filepath.Abs(workDir)
+	abs, err := filepath.Abs(workDir)
+	if err != nil {
+		abs = workDir
+	}
 	return &SendFile{ch: ch, workDir: abs}
 }
 
@@ -166,7 +169,10 @@ func (t *SendFile) sendImage(ctx context.Context, client *lark.Client, path, fil
 	}
 
 	imageKey := *resp.Data.ImageKey
-	content, _ := json.Marshal(map[string]string{"image_key": imageKey})
+	content, err := json.Marshal(map[string]string{"image_key": imageKey})
+	if err != nil {
+		return openagent.ErrorResult(fmt.Errorf("feishu_sendfile: marshal image content: %w", err), false, "")
+	}
 	msgID, err := createMessage(ctx, client, receiveIDType, receiveID, "image", string(content))
 	if err != nil {
 		return openagent.ErrorResult(fmt.Errorf("feishu_sendfile: send image message: %w", err), false, "")
@@ -201,7 +207,10 @@ func (t *SendFile) sendFile(ctx context.Context, client *lark.Client, path, file
 	}
 
 	fileKey := *resp.Data.FileKey
-	content, _ := json.Marshal(map[string]string{"file_key": fileKey})
+	content, err := json.Marshal(map[string]string{"file_key": fileKey})
+	if err != nil {
+		return openagent.ErrorResult(fmt.Errorf("feishu_sendfile: marshal file content: %w", err), false, "")
+	}
 	msgID, err := createMessage(ctx, client, receiveIDType, receiveID, "file", string(content))
 	if err != nil {
 		return openagent.ErrorResult(fmt.Errorf("feishu_sendfile: send file message: %w", err), false, "")

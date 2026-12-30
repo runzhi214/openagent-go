@@ -23,8 +23,9 @@ import (
 // DefaultProviderMirror is the HuaweiCloud community provider mirror.
 // Used as the default TF_PROVIDER_MIRRORS entry so terraform init works
 // on networks where registry.terraform.io is slow or unreachable; user
-// configured mirrors are appended after it.
-const DefaultProviderMirror = "https://mirrors.huaweicloud.com/terraform/"
+// configured mirrors are appended after it. Injected at build time via
+// -ldflags -X (see build.sh).
+var DefaultProviderMirror string
 
 // HuaweiCloud implements provider.CloudProvider.
 type HuaweiCloud struct {

@@ -25,8 +25,8 @@ func TestBuildApprovalCard(t *testing.T) {
 	assertPath(t, card, "schema", "2.0")
 
 	// No banner image — first body element is markdown, not img.
-	body, _ := card["body"].(map[string]any)
-	elems, _ := body["elements"].([]any)
+	body := testMapObj(t, card, "body")
+	elems := testMapSlice(t, body, "elements")
 	first, _ := elems[0].(map[string]any)
 	if first["tag"] != "markdown" {
 		t.Errorf("first element tag = %v, want markdown (no banner image)", first["tag"])
@@ -60,10 +60,10 @@ func TestBuildApprovalCardButtonStructure(t *testing.T) {
 	}
 
 	var card map[string]any
-	json.Unmarshal([]byte(cardJSON), &card)
+	testMustUnmarshal(t, []byte(cardJSON), &card)
 
-	body, _ := card["body"].(map[string]any)
-	elems, _ := body["elements"].([]any)
+	body := testMapObj(t, card, "body")
+	elems := testMapSlice(t, body, "elements")
 
 	// elements: [markdown, hr, column_set]
 	if len(elems) != 3 {
@@ -99,11 +99,11 @@ func TestBuildResolvedCard(t *testing.T) {
 	}
 
 	var card map[string]any
-	json.Unmarshal([]byte(cardJSON), &card)
+	testMustUnmarshal(t, []byte(cardJSON), &card)
 
 	assertPath(t, card, "header.template", "green")
-	body, _ := card["body"].(map[string]any)
-	elems, _ := body["elements"].([]any)
+	body := testMapObj(t, card, "body")
+	elems := testMapSlice(t, body, "elements")
 
 	// First element should be a collapsible_panel (collapsed).
 	panel, _ := elems[0].(map[string]any)
@@ -146,13 +146,13 @@ func TestBuildResolvedCardDeny(t *testing.T) {
 	}
 
 	var card map[string]any
-	json.Unmarshal([]byte(cardJSON), &card)
+	testMustUnmarshal(t, []byte(cardJSON), &card)
 
 	assertPath(t, card, "header.template", "red")
 
 	// Panel body should contain the rejection reason.
-	body, _ := card["body"].(map[string]any)
-	elems, _ := body["elements"].([]any)
+	body := testMapObj(t, card, "body")
+	elems := testMapSlice(t, body, "elements")
 	panel, _ := elems[0].(map[string]any)
 	panelElems, _ := panel["elements"].([]any)
 	md, _ := panelElems[0].(map[string]any)

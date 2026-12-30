@@ -42,12 +42,16 @@ func NewMessageStore(path string) (*MessageStore, error) {
 	}
 	m := &MessageStore{db: db}
 	if err := m.migrate(); err != nil {
-		db.Close()
+		if closeErr := db.Close(); closeErr != nil {
+			return nil, fmt.Errorf("%w (close db: %v)", err, closeErr)
+		}
 		return nil, err
 	}
 	for _, p := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Chmod(p, 0o600); err != nil && !os.IsNotExist(err) {
-			db.Close()
+			if closeErr := db.Close(); closeErr != nil {
+				return nil, fmt.Errorf("sqlite message store: chmod %s: %w (close db: %v)", p, err, closeErr)
+			}
 			return nil, fmt.Errorf("sqlite message store: chmod %s: %w", p, err)
 		}
 	}
@@ -121,12 +125,18 @@ func (m *MessageStore) Count(ctx context.Context, sessionID string) (int, error)
 
 // Append adds a message to the conversation and indexes it in FTS5.
 func (m *MessageStore) Append(ctx context.Context, sessionID string, msg openagent.Message) error {
-	toolCallsJSON, _ := json.Marshal(msg.ToolCalls)
+	toolCallsJSON, err := json.Marshal(msg.ToolCalls)
+	if err != nil {
+		return fmt.Errorf("sqlite append: marshal tool calls: %w", err)
+	}
 	if toolCallsJSON == nil {
 		toolCallsJSON = []byte("[]")
 	}
 
-	contentPartsJSON, _ := json.Marshal(msg.ContentParts)
+	contentPartsJSON, err := json.Marshal(msg.ContentParts)
+	if err != nil {
+		return fmt.Errorf("sqlite append: marshal content parts: %w", err)
+	}
 	if contentPartsJSON == nil {
 		contentPartsJSON = []byte("[]")
 	}
@@ -154,7 +164,10 @@ func (m *MessageStore) Append(ctx context.Context, sessionID string, msg openage
 		return fmt.Errorf("sqlite append: %w", err)
 	}
 
-	id, _ := res.LastInsertId()
+	id, err := res.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("sqlite append: last insert id: %w", err)
+	}
 
 	// FTS5 index.
 	if msg.Content != "" {
@@ -301,7 +314,7 @@ func (m *MessageStore) Compact(ctx context.Context, sessionID string, throughInd
 
 	// Use pre-fetched messages if available, otherwise query.
 	var all []openagent.Message
-	if messages != nil && throughIndex <= len(messages) {
+	if len(messages) > 0 && throughIndex <= len(messages) {
 		all = messages
 	} else {
 		var count int
@@ -327,9 +340,12 @@ func (m *MessageStore) Compact(ctx context.Context, sessionID string, throughInd
 			return fmt.Errorf("sqlite compact: %w", err)
 		}
 		all, err = scanMessages(rows)
-		rows.Close()
+		closeErr := rows.Close()
 		if err != nil {
 			return fmt.Errorf("sqlite compact: scan messages: %w", err)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("sqlite compact: close rows: %w", closeErr)
 		}
 	}
 
@@ -382,7 +398,10 @@ func (m *MessageStore) Compressed(ctx context.Context, sessionID string) (*opena
 }
 
 func (m *MessageStore) storeCompressed(ctx context.Context, sessionID string, cc *openagent.CompressedContext) error {
-	b, _ := json.Marshal(cc)
+	b, err := json.Marshal(cc)
+	if err != nil {
+		return fmt.Errorf("sqlite compressed: marshal: %w", err)
+	}
 
 	tx, err := m.db.BeginTx(ctx, nil)
 	if err != nil {

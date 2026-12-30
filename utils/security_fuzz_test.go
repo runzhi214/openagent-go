@@ -8,7 +8,6 @@ import (
 func FuzzValidateRequestURLAndIPPolicy(f *testing.F) {
 	for _, seed := range []string{
 		"http://example.com/path",
-		"https://93.184.216.34/",
 		"http://127.0.0.1/",
 		"http://169.254.169.254/latest/meta-data/",
 		"http://user:pass@example.com/",

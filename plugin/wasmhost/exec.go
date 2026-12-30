@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"sync"
@@ -159,9 +160,14 @@ func (stdExecutor) Exec(ctx context.Context, req ExecRequest) ExecResult {
 // unbounded writer (e.g. `yes`) is killed by the process-group kill.
 // Returns the capped bytes and whether the stream exceeded the cap.
 func readCapped(r io.Reader) ([]byte, bool) {
-	b, _ := io.ReadAll(io.LimitReader(r, maxExecOutputBytes+1))
+	b, readErr := io.ReadAll(io.LimitReader(r, maxExecOutputBytes+1))
+	if readErr != nil {
+		slog.Debug("exec: read capped output failed", "error", readErr)
+	}
 	if len(b) > maxExecOutputBytes {
-		io.Copy(io.Discard, r) // drain — the child must not block
+		if _, err := io.Copy(io.Discard, r); err != nil {
+			slog.Debug("exec: drain output failed", "error", err)
+		}
 		return b[:maxExecOutputBytes], true
 	}
 	return b, false

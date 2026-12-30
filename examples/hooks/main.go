@@ -82,7 +82,9 @@ func (t *calculatorTool) Execute(ctx context.Context, args json.RawMessage) *ope
 	expr := strings.ReplaceAll(params.Expression, " ", "")
 	var a, b int
 	var op rune
-	fmt.Sscanf(expr, "%d%c%d", &a, &op, &b)
+	if _, err := fmt.Sscanf(expr, "%d%c%d", &a, &op, &b); err != nil {
+		return openagent.ErrorResult(fmt.Errorf("parse expression: %w", err), false, "")
+	}
 	switch op {
 	case '+':
 		return &openagent.ToolResult{Content: fmt.Sprintf("%d", a+b)}

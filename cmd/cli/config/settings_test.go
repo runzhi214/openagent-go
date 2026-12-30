@@ -24,13 +24,13 @@ func TestUpdateSettingsPreservesOtherFields(t *testing.T) {
 		"provider":             map[string]any{"openai": map[string]any{"api_key": "sk-old"}},
 		"unknown_future_field": map[string]any{"keep": "me"},
 	}
-	data, _ := json.MarshalIndent(existing, "", "  ")
+	data := testMustJSONIndent(t, existing, "", "  ")
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	if err := UpdateSettings(func(raw map[string]json.RawMessage) error {
-		raw["channels"], _ = json.Marshal(map[string]any{"feishu": map[string]string{"app_id": "cli_new"}})
+		raw["channels"] = testMustJSON(t, map[string]any{"feishu": map[string]string{"app_id": "cli_new"}})
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -45,16 +45,18 @@ func TestUpdateSettingsPreservesOtherFields(t *testing.T) {
 		t.Fatalf("settings not valid JSON: %v", err)
 	}
 	var unknown map[string]string
-	if err := json.Unmarshal(got["unknown_future_field"], &unknown); err != nil {
-		t.Fatalf("unknown field mangled: %s", got["unknown_future_field"])
+	unknownRaw := testMapValue(t, got, "unknown_future_field")
+	if err := json.Unmarshal(unknownRaw, &unknown); err != nil {
+		t.Fatalf("unknown field mangled: %s", unknownRaw)
 	}
-	if unknown["keep"] != "me" {
+	if keep := testMapValue(t, unknown, "keep"); keep != "me" {
 		t.Fatalf("unknown field content lost: %+v", unknown)
 	}
-	if !json.Valid(got["provider"]) {
-		t.Fatalf("provider mangled: %s", got["provider"])
+	providerRaw := testMapValue(t, got, "provider")
+	if !json.Valid(providerRaw) {
+		t.Fatalf("provider mangled: %s", providerRaw)
 	}
-	if string(got["channels"]) == "" {
+	if channelsRaw := testMapValue(t, got, "channels"); len(channelsRaw) == 0 {
 		t.Fatal("channels not written")
 	}
 }
@@ -63,7 +65,7 @@ func TestUpdateSettingsPreservesOtherFields(t *testing.T) {
 func TestUpdateSettingsAbortsOnError(t *testing.T) {
 	p := isolate(t)
 	if err := UpdateSettings(func(raw map[string]json.RawMessage) error {
-		raw["channels"], _ = json.Marshal("x")
+		raw["channels"] = testMustJSON(t, "x")
 		return os.ErrInvalid
 	}); err == nil {
 		t.Fatal("expected error")
@@ -124,7 +126,7 @@ func TestUpdateSettingsConcurrent(t *testing.T) {
 			defer wg.Done()
 			key := "field" + string(rune('a'+i))
 			if err := UpdateSettings(func(raw map[string]json.RawMessage) error {
-				raw[key], _ = json.Marshal(i)
+				raw[key] = testMustJSON(t, i)
 				return nil
 			}); err != nil {
 				t.Errorf("update %d: %v", i, err)

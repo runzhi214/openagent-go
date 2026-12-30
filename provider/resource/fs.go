@@ -40,7 +40,10 @@ func (f *FS) Search(ctx context.Context, query string, limit int) ([]Resource, e
 		if err != nil || info.IsDir() {
 			return nil
 		}
-		rel, _ := filepath.Rel(f.root, path)
+		rel, relErr := filepath.Rel(f.root, path)
+		if relErr != nil {
+			rel = path
+		}
 		score := 0
 		for _, w := range intentWords {
 			if strings.Contains(strings.ToLower(rel), w) {
@@ -86,7 +89,10 @@ func (f *FS) Load(ctx context.Context, uri string) (*Resource, error) {
 	if err != nil {
 		return nil, err
 	}
-	rootAbs, _ := filepath.Abs(f.root)
+	rootAbs, err := filepath.Abs(f.root)
+	if err != nil {
+		return nil, err
+	}
 	if !strings.HasPrefix(abs, rootAbs+string(os.PathSeparator)) && abs != rootAbs {
 		return nil, os.ErrPermission
 	}

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -17,6 +18,21 @@ import (
 
 // ctxKey is unexported to prevent external packages from colliding.
 type ctxKey struct{}
+
+func closeProcFile(f *os.File) {
+	if f == nil {
+		return
+	}
+	if err := f.Close(); err != nil {
+		slog.Debug("process: close output file failed", "error", err)
+	}
+}
+
+func removeProcPath(path string) {
+	if err := os.RemoveAll(path); err != nil {
+		slog.Debug("process: remove path failed", "path", path, "error", err)
+	}
+}
 
 // WithManager attaches a Manager to the context.
 func WithManager(ctx context.Context, pm *Manager) context.Context {
@@ -73,15 +89,9 @@ func (p *Proc) ExitCodeW() io.Writer { return p.exitCodeF }
 
 // Close closes the stdout, stderr, and exit code file handles.
 func (p *Proc) Close() {
-	if p.stdoutF != nil {
-		p.stdoutF.Close()
-	}
-	if p.stderrF != nil {
-		p.stderrF.Close()
-	}
-	if p.exitCodeF != nil {
-		p.exitCodeF.Close()
-	}
+	closeProcFile(p.stdoutF)
+	closeProcFile(p.stderrF)
+	closeProcFile(p.exitCodeF)
 }
 
 // SetPID renames the proc directory to proc-<pid> and updates paths.
@@ -161,20 +171,20 @@ func (m *Manager) Create(command string) (*Proc, error) {
 
 	stdoutF, err := os.OpenFile(stdoutPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
-		os.RemoveAll(dir)
+		removeProcPath(dir)
 		return nil, fmt.Errorf("process %s stdout: %w", id, err)
 	}
 	stderrF, err := os.OpenFile(stderrPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
-		stdoutF.Close()
-		os.RemoveAll(dir)
+		closeProcFile(stdoutF)
+		removeProcPath(dir)
 		return nil, fmt.Errorf("process %s stderr: %w", id, err)
 	}
 	exitCodeF, err := os.OpenFile(exitCodePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
-		stdoutF.Close()
-		stderrF.Close()
-		os.RemoveAll(dir)
+		closeProcFile(stdoutF)
+		closeProcFile(stderrF)
+		removeProcPath(dir)
 		return nil, fmt.Errorf("process %s exit code: %w", id, err)
 	}
 
@@ -217,7 +227,7 @@ func (m *Manager) Remove(id string) {
 	m.mu.Unlock()
 	if ok {
 		p.Close()
-		os.RemoveAll(p.dir)
+		removeProcPath(p.dir)
 	}
 }
 
@@ -256,13 +266,18 @@ func (m *Manager) Cleanup() error {
 			// os.FindProcess + Kill is portable across unix and Windows,
 			// unlike syscall.Kill which is not defined on Windows.
 			if proc, err := os.FindProcess(pid); err == nil {
-				proc.Kill()
+				if killErr := proc.Kill(); killErr != nil {
+					slog.Debug("process: kill failed", "pid", pid, "error", killErr)
+				}
 			}
 		}
 		p.Close()
-		os.RemoveAll(p.DirNow())
+		removeProcPath(p.DirNow())
 	}
-	return os.RemoveAll(m.baseDir)
+	if err := os.RemoveAll(m.baseDir); err != nil {
+		return err
+	}
+	return nil
 }
 
 // BaseDir returns the root directory for process output files.

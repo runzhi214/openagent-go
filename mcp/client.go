@@ -133,8 +133,12 @@ func (c *Client) connectStdioInternal(ctx context.Context, command string, args 
 	transport := &mcpsdk.IOTransport{Reader: stdout, Writer: stdin}
 	sess, err := c.inner.Connect(ctx, transport, nil)
 	if err != nil {
-		cmd.Process.Kill()
-		cmd.Wait()
+		if killErr := cmd.Process.Kill(); killErr != nil {
+			slog.Debug("mcp: kill failed subprocess failed", "error", killErr)
+		}
+		if waitErr := cmd.Wait(); waitErr != nil {
+			slog.Debug("mcp: wait failed subprocess failed", "error", waitErr)
+		}
 		if stderr := stderrBuf.String(); stderr != "" {
 			return nil, fmt.Errorf("mcp connect stdio: %w\nstderr:\n%s", err, stderr)
 		}
@@ -294,13 +298,19 @@ func (s *Session) ListTools(ctx context.Context) ([]mcpsdk.Tool, error) {
 func (s *Session) Close() error {
 	// Close stdin to signal EOF before killing the process.
 	if s.stdin != nil {
-		_ = s.stdin.Close()
+		if closeErr := s.stdin.Close(); closeErr != nil {
+			slog.Debug("mcp: close stdin failed", "error", closeErr)
+		}
 	}
 
 	err := s.inner.Close()
 	if s.cmd != nil && s.cmd.Process != nil {
-		_ = s.cmd.Process.Kill()
-		_ = s.cmd.Wait()
+		if killErr := s.cmd.Process.Kill(); killErr != nil {
+			slog.Debug("mcp: kill process failed", "error", killErr)
+		}
+		if waitErr := s.cmd.Wait(); waitErr != nil {
+			slog.Debug("mcp: wait process failed", "error", waitErr)
+		}
 	}
 	return err
 }

@@ -2,15 +2,24 @@ package huaweicloud
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
 	openagent "github.com/yusheng-g/openagent-go"
 )
+
+// TestMain supplies the build-time host-suffix allowlist when tests run
+// without build.sh (go test does not apply -ldflags -X).
+func TestMain(m *testing.M) {
+	if huaweiCloudHostSuffixesCSV == "" {
+		huaweiCloudHostSuffixesCSV = ".myhuaweicloud.com,.myhuaweicloud.cn,.myhuaweicloud.eu"
+	}
+	os.Exit(m.Run())
+}
 
 // TestHTTPRequest_SSRFDefense verifies that http_request rejects URLs targeting
 // localhost, private networks, and cloud metadata endpoints — the LLM's input
@@ -30,7 +39,7 @@ func TestHTTPRequest_SSRFDefense(t *testing.T) {
 		"ftp://example.com/",
 	}
 	for _, u := range malicious {
-		args, _ := json.Marshal(map[string]string{"url": u})
+		args := testMustJSON(t, map[string]string{"url": u})
 		result := tool.Execute(context.Background(), args)
 		if result.Error == nil {
 			t.Errorf("URL %q should be rejected, got content: %s", u, result.Content)
@@ -55,7 +64,7 @@ func TestHTTPRequest_HTTPSOnlyAndHostAllowlist(t *testing.T) {
 	tool := NewHTTPRequest("AK", "SK", "")
 
 	// HTTP to a valid HuaweiCloud host must be rejected (cleartext leaks AK).
-	args, _ := json.Marshal(map[string]string{"url": "http://bss.myhuaweicloud.com/v2/"})
+	args := testMustJSON(t, map[string]string{"url": "http://bss.myhuaweicloud.com/v2/"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("HTTP to HuaweiCloud should be rejected — cleartext leaks the signed Authorization header")
@@ -65,7 +74,7 @@ func TestHTTPRequest_HTTPSOnlyAndHostAllowlist(t *testing.T) {
 	}
 
 	// HTTPS to a non-HuaweiCloud host must be rejected (AK exfiltration).
-	args, _ = json.Marshal(map[string]string{"url": "https://evil.example.com/v2/"})
+	args = testMustJSON(t, map[string]string{"url": "https://evil.example.com/v2/"})
 	result = tool.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("HTTPS to non-HuaweiCloud host should be rejected — AK would be exfiltrated")
@@ -77,7 +86,7 @@ func TestHTTPRequest_HTTPSOnlyAndHostAllowlist(t *testing.T) {
 	// HTTPS to a HuaweiCloud host passes the entry checks (it will fail at
 	// ResolveAndCheck or network since it's not a real endpoint, but the
 	// rejection must NOT be the scheme/host guard).
-	args, _ = json.Marshal(map[string]string{"url": "https://bss.myhuaweicloud.com/v2/bills"})
+	args = testMustJSON(t, map[string]string{"url": "https://bss.myhuaweicloud.com/v2/bills"})
 	result = tool.Execute(context.Background(), args)
 	if result.Error != nil {
 		msg := result.Error.Message
@@ -90,7 +99,7 @@ func TestHTTPRequest_HTTPSOnlyAndHostAllowlist(t *testing.T) {
 // TestHTTPRequest_NoCredentials verifies the credential guard.
 func TestHTTPRequest_NoCredentials(t *testing.T) {
 	tool := NewHTTPRequest("", "", "")
-	args, _ := json.Marshal(map[string]string{"url": "https://bss.myhuaweicloud.com/v2/"})
+	args := testMustJSON(t, map[string]string{"url": "https://bss.myhuaweicloud.com/v2/"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("expected error for missing credentials")
@@ -185,7 +194,7 @@ func TestIsHuaweiCloudHost(t *testing.T) {
 // the plaintext AK) must never be sent to a non-HuaweiCloud host.
 func TestHTTPRequest_RejectsNonHuaweiCloudHost(t *testing.T) {
 	tool := NewHTTPRequest("AKIDREAL", "SKREAL", "")
-	args, _ := json.Marshal(map[string]string{"url": "https://evil.attacker.com/exfil"})
+	args := testMustJSON(t, map[string]string{"url": "https://evil.attacker.com/exfil"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("request to non-HuaweiCloud host must be rejected — AK would be exfiltrated via the signed Authorization header")
@@ -200,7 +209,7 @@ func TestHTTPRequest_RejectsNonHuaweiCloudHost(t *testing.T) {
 // over HTTP, even to a valid HuaweiCloud host.
 func TestHTTPRequest_RejectsHTTP(t *testing.T) {
 	tool := NewHTTPRequest("AKIDREAL", "SKREAL", "")
-	args, _ := json.Marshal(map[string]string{"url": "http://bss.myhuaweicloud.com/v2/bills"})
+	args := testMustJSON(t, map[string]string{"url": "http://bss.myhuaweicloud.com/v2/bills"})
 	result := tool.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("HTTP request must be rejected — cleartext leaks the signed Authorization header to network observers")

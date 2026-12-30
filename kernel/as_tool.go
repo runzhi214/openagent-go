@@ -114,7 +114,7 @@ func nameSet(names []string) map[string]bool {
 // when one is configured.
 func filterChildTools(snapshot []openagent.Tool, subAgentNames, exclude map[string]bool, allowlist []string) []openagent.Tool {
 	var allow map[string]bool
-	if allowlist != nil {
+	if len(allowlist) > 0 {
 		allow = make(map[string]bool, len(allowlist))
 		for _, n := range allowlist {
 			allow[n] = true

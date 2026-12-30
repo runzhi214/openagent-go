@@ -41,6 +41,16 @@ import (
 // All functions that can fail return packed JSON with an "error" field.
 // Empty error string = success.
 
+// marshalHostJSON encodes a host-module reply. The values are always
+// deterministic maps/structs, so a marshal failure is a programming bug.
+func marshalHostJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return []byte(`{"error":"marshal failed"}`)
+	}
+	return b
+}
+
 func (h *HostAPI) RegisterHostModule(ctx context.Context, rt wazero.Runtime) error {
 	read := func(mod api.Module, ptr, length uint32) string {
 		return ReadString(mod, ptr, length)
@@ -49,8 +59,7 @@ func (h *HostAPI) RegisterHostModule(ctx context.Context, rt wazero.Runtime) err
 		return WriteString(ctx, mod, data)
 	}
 	writeJSON := func(ctx context.Context, mod api.Module, v any) uint64 {
-		b, _ := json.Marshal(v)
-		return write(ctx, mod, b)
+		return write(ctx, mod, marshalHostJSON(v))
 	}
 
 	_, err := rt.NewHostModuleBuilder("host").
@@ -333,47 +342,47 @@ func (h *HostAPI) RegisterHostModule(ctx context.Context, rt wazero.Runtime) err
 		}).
 		Export("fs_readdir").
 
-		// ── file_md5 → {"md5": "...", "error": ""} ──
-		// Computes the MD5 of a single file. Reserved for plugins that
+		// ── file_sha256 → {"sha256": "...", "error": ""} ──
+		// Computes the SHA-256 of a single file. Reserved for plugins that
 		// need per-file hashing; the skill-manager plugin currently uses
-		// directory_md5 for aggregate change detection.
+		// directory_sha256 for aggregate change detection.
 		NewFunctionBuilder().
 		WithFunc(func(ctx context.Context, mod api.Module, pathPtr, pathLen uint32) uint64 {
-			if h.denied("file_md5") {
-				return writeJSON(ctx, mod, map[string]string{"error": "export file_md5 disabled"})
+			if h.denied("file_sha256") {
+				return writeJSON(ctx, mod, map[string]string{"error": "export file_sha256 disabled"})
 			}
 			if h.FS == nil {
 				return writeJSON(ctx, mod, map[string]string{"error": "filesystem not available"})
 			}
 			path := read(mod, pathPtr, pathLen)
-			md5val, err := h.FS.FileMD5(path)
+			hashval, err := h.FS.FileSHA256(path)
 			if err != nil {
 				return writeJSON(ctx, mod, map[string]string{"error": err.Error()})
 			}
-			return writeJSON(ctx, mod, map[string]string{"md5": md5val})
+			return writeJSON(ctx, mod, map[string]string{"sha256": hashval})
 		}).
-		Export("file_md5").
+		Export("file_sha256").
 
-		// ── directory_md5 → {"md5": "...", "error": ""} ──
-		// Computes an aggregate MD5 of a directory (dirname + all files
+		// ── directory_sha256 → {"sha256": "...", "error": ""} ──
+		// Computes an aggregate SHA-256 of a directory (dirname + all files
 		// sorted by relative path). Used by plugins to detect content
 		// changes without downloading the whole tree for comparison.
 		NewFunctionBuilder().
 		WithFunc(func(ctx context.Context, mod api.Module, pathPtr, pathLen uint32) uint64 {
-			if h.denied("directory_md5") {
-				return writeJSON(ctx, mod, map[string]string{"error": "export directory_md5 disabled"})
+			if h.denied("directory_sha256") {
+				return writeJSON(ctx, mod, map[string]string{"error": "export directory_sha256 disabled"})
 			}
 			if h.FS == nil {
 				return writeJSON(ctx, mod, map[string]string{"error": "filesystem not available"})
 			}
 			path := read(mod, pathPtr, pathLen)
-			md5val, err := h.FS.DirectoryMD5(path)
+			hashval, err := h.FS.DirectorySHA256(path)
 			if err != nil {
 				return writeJSON(ctx, mod, map[string]string{"error": err.Error()})
 			}
-			return writeJSON(ctx, mod, map[string]string{"md5": md5val})
+			return writeJSON(ctx, mod, map[string]string{"sha256": hashval})
 		}).
-		Export("directory_md5").
+		Export("directory_sha256").
 
 		// ── log_info / log_warn / log_error → void ──
 		NewFunctionBuilder().
@@ -492,31 +501,25 @@ func (h *HostAPI) RegisterHostModule(ctx context.Context, rt wazero.Runtime) err
 func (h *HostAPI) runtimeGet(ctx context.Context, mod api.Module, key string) uint64 {
 	rt := AgentRuntimeFromContext(ctx)
 	if rt == nil {
-		b, _ := json.Marshal(map[string]string{"error": "runtime not available"})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": "runtime not available"}))
 	}
 	v, ok := rt.Get(key)
 	if !ok {
-		b, _ := json.Marshal(map[string]string{"error": fmt.Sprintf("key %q not found", key)})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": fmt.Sprintf("key %q not found", key)}))
 	}
-	b, _ := json.Marshal(map[string]string{"value": v})
-	return WriteString(ctx, mod, b)
+	return WriteString(ctx, mod, marshalHostJSON(map[string]string{"value": v}))
 }
 
 // runtimeSet writes a value to the runtime. Returns {"error":""}.
 func (h *HostAPI) runtimeSet(ctx context.Context, mod api.Module, key, value string) uint64 {
 	rt := AgentRuntimeFromContext(ctx)
 	if rt == nil {
-		b, _ := json.Marshal(map[string]string{"error": "runtime not available"})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": "runtime not available"}))
 	}
 	if err := rt.Set(key, value); err != nil {
-		b, _ := json.Marshal(map[string]string{"error": err.Error()})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": err.Error()}))
 	}
-	b, _ := json.Marshal(map[string]string{})
-	return WriteString(ctx, mod, b)
+	return WriteString(ctx, mod, marshalHostJSON(map[string]string{}))
 }
 
 // runtimeSetModelConfig parses a JSON model_config and calls rt.SetModel.
@@ -525,12 +528,10 @@ func (h *HostAPI) runtimeSet(ctx context.Context, mod api.Module, key, value str
 func (h *HostAPI) runtimeSetModelConfig(ctx context.Context, mod api.Module, raw string) uint64 {
 	rt := AgentRuntimeFromContext(ctx)
 	if rt == nil {
-		b, _ := json.Marshal(map[string]string{"error": "runtime not available"})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": "runtime not available"}))
 	}
 	if rt.SetModel == nil {
-		b, _ := json.Marshal(map[string]string{"error": "SetModel not configured"})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": "SetModel not configured"}))
 	}
 	var mc struct {
 		Provider        string `json:"provider"`
@@ -541,16 +542,13 @@ func (h *HostAPI) runtimeSetModelConfig(ctx context.Context, mod api.Module, raw
 		MaxOutputTokens int    `json:"max_output_tokens"`
 	}
 	if err := json.Unmarshal([]byte(raw), &mc); err != nil {
-		b, _ := json.Marshal(map[string]string{"error": err.Error()})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": err.Error()}))
 	}
 	if mc.Provider == "" || mc.ModelID == "" {
-		b, _ := json.Marshal(map[string]string{"error": "provider and model_id are required"})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": "provider and model_id are required"}))
 	}
 	rt.SetModel(mc.Provider, mc.ModelID, mc.APIKey, mc.BaseURL, mc.MaxInputTokens, mc.MaxOutputTokens)
-	b, _ := json.Marshal(map[string]string{})
-	return WriteString(ctx, mod, b)
+	return WriteString(ctx, mod, marshalHostJSON(map[string]string{}))
 }
 
 // runtimeSetEmbeddingConfig parses a JSON embedding config and calls
@@ -559,12 +557,10 @@ func (h *HostAPI) runtimeSetModelConfig(ctx context.Context, mod api.Module, raw
 func (h *HostAPI) runtimeSetEmbeddingConfig(ctx context.Context, mod api.Module, raw string) uint64 {
 	rt := AgentRuntimeFromContext(ctx)
 	if rt == nil {
-		b, _ := json.Marshal(map[string]string{"error": "runtime not available"})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": "runtime not available"}))
 	}
 	if rt.SetEmbedding == nil {
-		b, _ := json.Marshal(map[string]string{"error": "SetEmbedding not configured"})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": "SetEmbedding not configured"}))
 	}
 	var ec struct {
 		BaseURL string `json:"base_url"`
@@ -572,14 +568,11 @@ func (h *HostAPI) runtimeSetEmbeddingConfig(ctx context.Context, mod api.Module,
 		Model   string `json:"model"`
 	}
 	if err := json.Unmarshal([]byte(raw), &ec); err != nil {
-		b, _ := json.Marshal(map[string]string{"error": err.Error()})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": err.Error()}))
 	}
 	if ec.Model == "" {
-		b, _ := json.Marshal(map[string]string{"error": "model is required"})
-		return WriteString(ctx, mod, b)
+		return WriteString(ctx, mod, marshalHostJSON(map[string]string{"error": "model is required"}))
 	}
 	rt.SetEmbedding(ec.BaseURL, ec.APIKey, ec.Model)
-	b, _ := json.Marshal(map[string]string{})
-	return WriteString(ctx, mod, b)
+	return WriteString(ctx, mod, marshalHostJSON(map[string]string{}))
 }

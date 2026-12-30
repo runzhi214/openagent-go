@@ -80,7 +80,10 @@ func askUser(ctx context.Context, req *mcpsdk.CallToolRequest, args askUserArgs)
 
 	switch res.Action {
 	case "accept":
-		body, _ := json.MarshalIndent(res.Content, "", "  ")
+		body, err := json.MarshalIndent(res.Content, "", "  ")
+		if err != nil {
+			return nil, nil, fmt.Errorf("marshal elicitation content: %w", err)
+		}
 		return &mcpsdk.CallToolResult{
 			Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: "User accepted:\n" + string(body)}},
 		}, nil, nil

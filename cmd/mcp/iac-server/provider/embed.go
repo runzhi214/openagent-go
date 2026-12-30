@@ -3,6 +3,7 @@ package provider
 import (
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 )
@@ -34,13 +35,21 @@ func ExtractSkills(fsys fs.FS, dst string) error {
 		if err != nil {
 			return err
 		}
-		defer func() { _ = srcFile.Close() }()
+		defer func() {
+			if closeErr := srcFile.Close(); closeErr != nil {
+				slog.Debug("extract skills: close source failed", "path", path, "error", closeErr)
+			}
+		}()
 
 		dstFile, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 		if err != nil {
 			return err
 		}
-		defer func() { _ = dstFile.Close() }()
+		defer func() {
+			if closeErr := dstFile.Close(); closeErr != nil {
+				slog.Debug("extract skills: close target failed", "path", target, "error", closeErr)
+			}
+		}()
 
 		_, err = io.Copy(dstFile, srcFile)
 		return err

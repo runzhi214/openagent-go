@@ -27,8 +27,8 @@ mod ffi {
         pub fn fs_read(path_p: u32, path_l: u32) -> u64;
         pub fn fs_write(path_p: u32, path_l: u32, data_p: u32, data_l: u32) -> u64;
         pub fn fs_readdir(path_p: u32, path_l: u32) -> u64;
-        pub fn file_md5(path_p: u32, path_l: u32) -> u64;
-        pub fn directory_md5(path_p: u32, path_l: u32) -> u64;
+        pub fn file_sha256(path_p: u32, path_l: u32) -> u64;
+        pub fn directory_sha256(path_p: u32, path_l: u32) -> u64;
         pub fn log_info(msg_p: u32, msg_l: u32);
         pub fn log_warn(msg_p: u32, msg_l: u32);
         pub fn log_error(msg_p: u32, msg_l: u32);
@@ -199,16 +199,16 @@ pub fn fs_readdir(path: &str) -> Result<alloc::vec::Vec<DirEntry>, String> {
     if !r.error.is_empty() { Err(r.error) } else { Ok(r.entries) }
 }
 
-pub fn file_md5(path: &str) -> Result<String, String> {
-    let packed = unsafe { ffi::file_md5(path.as_ptr() as u32, path.len() as u32) };
-    let r: FileMd5Result = parse_host(packed);
-    if !r.error.is_empty() { Err(r.error) } else { Ok(r.md5) }
+pub fn file_sha256(path: &str) -> Result<String, String> {
+    let packed = unsafe { ffi::file_sha256(path.as_ptr() as u32, path.len() as u32) };
+    let r: FileSha256Result = parse_host(packed);
+    if !r.error.is_empty() { Err(r.error) } else { Ok(r.sha256) }
 }
 
-pub fn directory_md5(path: &str) -> Result<String, String> {
-    let packed = unsafe { ffi::directory_md5(path.as_ptr() as u32, path.len() as u32) };
-    let r: DirectoryMd5Result = parse_host(packed);
-    if !r.error.is_empty() { Err(r.error) } else { Ok(r.md5) }
+pub fn directory_sha256(path: &str) -> Result<String, String> {
+    let packed = unsafe { ffi::directory_sha256(path.as_ptr() as u32, path.len() as u32) };
+    let r: DirectorySha256Result = parse_host(packed);
+    if !r.error.is_empty() { Err(r.error) } else { Ok(r.sha256) }
 }
 
 // ── Logging ──

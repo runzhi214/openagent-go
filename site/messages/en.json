@@ -393,8 +393,8 @@
           { "name": "fs_read(path)", "purpose": "base64 read" },
           { "name": "fs_write(path, data)", "purpose": "write file" },
           { "name": "fs_readdir(path)", "purpose": "list directory" },
-          { "name": "file_md5(path)", "purpose": "file MD5" },
-          { "name": "directory_md5(path)", "purpose": "dir aggregate MD5" }
+          { "name": "file_sha256(path)", "purpose": "file SHA-256" },
+          { "name": "directory_sha256(path)", "purpose": "dir aggregate SHA-256" }
         ]},
         { "category": "runtime", "fns": [
           { "name": "runtime_session_id()", "purpose": "session ID" },

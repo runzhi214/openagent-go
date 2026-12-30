@@ -35,18 +35,28 @@ func TestConversationSyncer_RoleFilter(t *testing.T) {
 	if len(srv.addMsgBodies) != 1 {
 		t.Fatalf("batch requests = %d, want 1 (single request for the whole delta)", len(srv.addMsgBodies))
 	}
-	msgs := srv.addMsgBodies[0]["messages"].([]any)
+	msgsAny, ok := srv.addMsgBodies[0]["messages"].([]any)
+	if !ok {
+		t.Fatalf("messages field is %T, want []any", srv.addMsgBodies[0]["messages"])
+	}
+	msgs := msgsAny
 	if len(msgs) != 2 {
 		t.Fatalf("messages in batch = %d, want 2 (user + assistant text only)", len(msgs))
 	}
-	m0 := msgs[0].(map[string]any)
+	m0, ok := msgs[0].(map[string]any)
+	if !ok {
+		t.Fatalf("messages[0] is %T, want map[string]any", msgs[0])
+	}
 	if m0["role"] != "user" {
 		t.Errorf("msg[0] role = %v, want user", m0["role"])
 	}
 	if _, hasPeerID := m0["peer_id"]; hasPeerID {
 		t.Errorf("user message must not carry peer_id, got %v", m0["peer_id"])
 	}
-	m1 := msgs[1].(map[string]any)
+	m1, ok := msgs[1].(map[string]any)
+	if !ok {
+		t.Fatalf("messages[1] is %T, want map[string]any", msgs[1])
+	}
 	if m1["role"] != "assistant" {
 		t.Errorf("msg[1] role = %v, want assistant", m1["role"])
 	}
@@ -75,7 +85,14 @@ func TestConversationSyncer_NoUserIDStillNoPeerID(t *testing.T) {
 	if len(srv.addMsgBodies) != 1 {
 		t.Fatalf("batch requests = %d, want 1", len(srv.addMsgBodies))
 	}
-	msg := srv.addMsgBodies[0]["messages"].([]any)[0].(map[string]any)
+	msgs, ok := srv.addMsgBodies[0]["messages"].([]any)
+	if !ok || len(msgs) == 0 {
+		t.Fatalf("messages is %T, want non-empty []any", srv.addMsgBodies[0]["messages"])
+	}
+	msg, ok := msgs[0].(map[string]any)
+	if !ok {
+		t.Fatalf("messages[0] is %T, want map[string]any", msgs[0])
+	}
 	if _, hasPeerID := msg["peer_id"]; hasPeerID {
 		t.Errorf("user message must not carry peer_id, got %v", msg["peer_id"])
 	}

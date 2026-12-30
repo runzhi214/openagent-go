@@ -34,8 +34,8 @@ func TestBuildCardBasic(t *testing.T) {
 	}
 
 	// body.elements[0] is the markdown element.
-	body, _ := m["body"].(map[string]any)
-	elems, _ := body["elements"].([]any)
+	body := testMapObj(t, m, "body")
+	elems := testMapSlice(t, body, "elements")
 	first, _ := elems[0].(map[string]any)
 	if first["tag"] != "markdown" {
 		t.Errorf("first element tag = %v, want markdown", first["tag"])
@@ -151,7 +151,7 @@ func TestBuildCardWithApproval(t *testing.T) {
 	}
 
 	// config.update_multi should be set when approval is present.
-	cfg, _ := m["config"].(map[string]any)
+	cfg := testMapObj(t, m, "config")
 	if cfg == nil {
 		t.Fatal("expected config when approval is set")
 	}
@@ -159,8 +159,8 @@ func TestBuildCardWithApproval(t *testing.T) {
 		t.Error("expected update_multi=true")
 	}
 
-	body, _ := m["body"].(map[string]any)
-	elems, _ := body["elements"].([]any)
+	body := testMapObj(t, m, "body")
+	elems := testMapSlice(t, body, "elements")
 
 	// Last three elements: hr, markdown (approval context), column_set (3 buttons).
 	n := len(elems)
@@ -205,7 +205,7 @@ func TestBuildCardWithoutApprovalHasNoConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	var m map[string]any
-	json.Unmarshal([]byte(result), &m)
+	testMustUnmarshal(t, []byte(result), &m)
 	if _, ok := m["config"]; ok {
 		t.Error("card without approval should not have config")
 	}

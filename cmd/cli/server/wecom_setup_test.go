@@ -21,7 +21,7 @@ func TestSaveWecomToSettingsPreservesOtherFields(t *testing.T) {
 		"provider": map[string]any{"openai": map[string]any{"api_key": "sk-old"}},
 		"channels": map[string]any{"feishu": map[string]string{"app_id": "cli_old"}},
 	}
-	data, _ := json.MarshalIndent(existing, "", "  ")
+	data := testMustJSONIndent(t, existing, "", "  ")
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestSaveWecomToSettingsPreservesOtherFields(t *testing.T) {
 		t.Fatalf("settings not valid JSON: %v", err)
 	}
 	var channels map[string]json.RawMessage
-	if err := json.Unmarshal(got["channels"], &channels); err != nil {
+	if err := json.Unmarshal(testMapValue(t, got, "channels"), &channels); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := channels["feishu"]; !ok {
@@ -49,7 +49,7 @@ func TestSaveWecomToSettingsPreservesOtherFields(t *testing.T) {
 		BotID  string `json:"bot_id"`
 		Secret string `json:"secret"`
 	}
-	if err := json.Unmarshal(channels["wecom"], &wc); err != nil {
+	if err := json.Unmarshal(testMapValue(t, channels, "wecom"), &wc); err != nil {
 		t.Fatalf("channels.wecom invalid: %v", err)
 	}
 	if wc.BotID != "bot-new" || wc.Secret != "sec-new" {
@@ -68,7 +68,7 @@ func TestClearWecomCredentialsPreservesOtherFields(t *testing.T) {
 			"feishu": map[string]string{"app_id": "cli_old"},
 		},
 	}
-	data, _ := json.MarshalIndent(existing, "", "  ")
+	data := testMustJSONIndent(t, existing, "", "  ")
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestClearWecomCredentialsPreservesOtherFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	var channels map[string]json.RawMessage
-	if err := json.Unmarshal(got["channels"], &channels); err != nil {
+	if err := json.Unmarshal(testMapValue(t, got, "channels"), &channels); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := channels["wecom"]; ok {

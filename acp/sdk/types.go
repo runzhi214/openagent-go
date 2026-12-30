@@ -1036,15 +1036,19 @@ func (u SessionUpdate) ContentAsToolCallContent() []ToolCallContent {
 
 // SetContentBlock marshals cb into Content (agent_message_chunk / agent_thought_chunk).
 func (u *SessionUpdate) SetContentBlock(cb ContentBlock) {
-	u.Content, _ = json.Marshal(cb)
+	if b, err := json.Marshal(cb); err == nil {
+		u.Content = b
+	}
 }
 
 // SetToolCallContent marshals tcc into Content (tool_call / tool_call_update).
 func (u *SessionUpdate) SetToolCallContent(tcc []ToolCallContent) {
-	if tcc == nil {
+	if len(tcc) == 0 {
 		tcc = []ToolCallContent{}
 	}
-	u.Content, _ = json.Marshal(tcc)
+	if b, err := json.Marshal(tcc); err == nil {
+		u.Content = b
+	}
 }
 
 // ── Cost / usage ──

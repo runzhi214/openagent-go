@@ -1,7 +1,7 @@
 package fs
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"encoding/hex"
 	"os"
 	"path/filepath"
@@ -9,30 +9,30 @@ import (
 	"strings"
 )
 
-// FolderMD5 computes an aggregate MD5 of a directory, matching the algorithm
+// FolderSHA256 computes an aggregate SHA-256 of a directory, matching the algorithm
 // used by the Python generation script:
 //
 //	entries = [dirname]
 //	for each level (depth-first, dirs sorted, files sorted):
 //	    for each file in sorted(files):
-//	        entries = append(entries, "relpath:md5(filebytes)")
+//	        entries = append(entries, "relpath:sha256(filebytes)")
 //	    recurse into each dir in sorted(dirs)
-//	result = md5("\n".join(entries))
+//	result = sha256("\n".join(entries))
 //
 // Files are visited before directories at each level (matching Python's
 // os.walk + dirs.sort() + sorted(files)). The directory name participates
-// (renaming the dir changes the MD5) but the parent path does not.
-func FolderMD5(dirpath, dirname string) (string, error) {
+// (renaming the dir changes the SHA-256) but the parent path does not.
+func FolderSHA256(dirpath, dirname string) (string, error) {
 	entries := []string{dirname}
 	if err := walkSorted(dirpath, dirpath, &entries); err != nil {
 		return "", err
 	}
 	combined := strings.Join(entries, "\n")
-	sum := md5.Sum([]byte(combined))
+	sum := sha256.Sum256([]byte(combined))
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// walkSorted recursively walks dir, appending "relpath:md5" entries.
+// walkSorted recursively walks dir, appending "relpath:sha256" entries.
 // At each level, files are processed first (sorted), then directories
 // (sorted) — matching Python's os.walk + dirs.sort() + sorted(files).
 //
@@ -74,7 +74,7 @@ func walkSorted(root, dir string, entries *[]string) error {
 		if err != nil {
 			return err
 		}
-		sum := md5.Sum(data)
+		sum := sha256.Sum256(data)
 		*entries = append(*entries, rel+":"+hex.EncodeToString(sum[:]))
 	}
 

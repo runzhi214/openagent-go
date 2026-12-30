@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -17,10 +18,12 @@ import (
 	"time"
 )
 
+// DefaultBaseURL is the API base for QR code requests and, when the login
+// response carries no baseurl, for message traffic. Injected at build time
+// via -ldflags -X (see build.sh).
+var DefaultBaseURL string
+
 const (
-	// DefaultBaseURL is the fixed API base for QR code requests and, when
-	// the login response carries no baseurl, for message traffic.
-	DefaultBaseURL = "https://ilinkai.weixin.qq.com"
 	// ChannelVersion identifies this client build (base_info + client version header).
 	ChannelVersion = "0.1.0"
 	// iLinkAppID is the application identifier header. The channel is
@@ -61,10 +64,15 @@ func (e *APIError) IsSessionExpired() bool {
 	return e.ErrCode == sessionExpiredCC
 }
 
-// CDNBaseURL hosts encrypted media upload/download. A var (not const):
-// the upstream plugin exposes it as configuration, and tests redirect it
-// to a fake server.
-var CDNBaseURL = "https://novac2c.cdn.weixin.qq.com/c2c"
+// CDNBaseURL hosts encrypted media upload/download. Injected at build time
+// via -ldflags -X (see build.sh); tests redirect it to a fake server.
+var CDNBaseURL string
+
+func closeBodyQuietly(body io.Closer) {
+	if err := body.Close(); err != nil {
+		slog.Debug("wechat protocol: close body failed", "error", err)
+	}
+}
 
 // Client wraps HTTP calls to the iLink API.
 type Client struct {
@@ -144,10 +152,13 @@ func authHeaders(token string) http.Header {
 // so the server can answer binded_redirect for an already-bound bot
 // instead of issuing a duplicate session.
 func (c *Client) GetQRCode(ctx context.Context, baseURL string, localTokenList []string) (*QRCodeResponse, error) {
-	if localTokenList == nil {
+	if len(localTokenList) == 0 {
 		localTokenList = []string{}
 	}
-	body, _ := json.Marshal(map[string]any{"local_token_list": localTokenList})
+	body, err := json.Marshal(map[string]any{"local_token_list": localTokenList})
+	if err != nil {
+		return nil, fmt.Errorf("get_bot_qrcode: marshal body: %w", err)
+	}
 	u := baseURL + "/ilink/bot/get_bot_qrcode?bot_type=3"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(body))
 	if err != nil {
@@ -238,7 +249,9 @@ func (c *Client) apiPost(ctx context.Context, baseURL, endpoint, token string, b
 		ErrCode int    `json:"errcode"`
 		ErrMsg  string `json:"errmsg"`
 	}
-	_ = json.Unmarshal(raw, &check)
+	if err := json.Unmarshal(raw, &check); err != nil {
+		slog.Debug("wechat protocol: decode check response failed", "error", err)
+	}
 	if check.Ret != 0 || check.ErrCode != 0 {
 		code := check.ErrCode
 		if code == 0 {
@@ -376,17 +389,19 @@ func (c *Client) UploadToCDN(ctx context.Context, cdnURL string, ciphertext []by
 			if errMsg == "" {
 				errMsg = fmt.Sprintf("HTTP %d", resp.StatusCode)
 			}
-			resp.Body.Close()
+			closeBodyQuietly(resp.Body)
 			return "", fmt.Errorf("cdn upload client error %d: %s", resp.StatusCode, errMsg)
 		}
 		if resp.StatusCode != http.StatusOK {
 			errMsg := resp.Header.Get("x-error-message")
 			lastErr = fmt.Errorf("cdn upload server error %d: %s", resp.StatusCode, errMsg)
-			resp.Body.Close()
+			closeBodyQuietly(resp.Body)
 			continue
 		}
-		_, _ = io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
+		if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+			slog.Debug("wechat protocol: drain response failed", "error", err)
+		}
+		closeBodyQuietly(resp.Body)
 
 		downloadParam := resp.Header.Get("x-encrypted-param")
 		if downloadParam == "" {

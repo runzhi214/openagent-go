@@ -235,7 +235,7 @@ func downloadPptxTemplate(ctx context.Context, location *url.URL) (string, func(
 		return "", func() {}, err
 	}
 	path := f.Name()
-	cleanup := func() { _ = os.Remove(path) }
+	cleanup := func() { cleanupRemove(path) }
 
 	limited := io.LimitReader(resp.Body, pptxTemplateDownloadLimit+1)
 	written, copyErr := io.Copy(f, limited)
@@ -265,7 +265,7 @@ func resolvePptxPlanImages(ctx context.Context, plan *officemodel.Plan, limit in
 	var tempFiles []string
 	cleanup := func() {
 		for _, path := range tempFiles {
-			_ = os.Remove(path)
+			cleanupRemove(path)
 		}
 	}
 
@@ -339,19 +339,19 @@ func downloadPptxImage(ctx context.Context, location *url.URL, limit int64) (str
 	written, copyErr := io.Copy(f, limited)
 	if copyErr != nil {
 		f.Close()
-		_ = os.Remove(path)
+		cleanupRemove(path)
 		return "", copyErr
 	}
 	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
+		cleanupRemove(path)
 		return "", err
 	}
 	if written > limit {
-		_ = os.Remove(path)
+		cleanupRemove(path)
 		return "", fmt.Errorf("image exceeds the %d MB size limit", limit>>20)
 	}
 	if written == 0 {
-		_ = os.Remove(path)
+		cleanupRemove(path)
 		return "", fmt.Errorf("downloaded image is empty")
 	}
 	return path, nil

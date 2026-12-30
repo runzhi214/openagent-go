@@ -45,7 +45,10 @@ func RunCLI(ctx context.Context, cfg *config.Config, message string) error {
 	prompts := resolveProfiles("")
 
 	// 4. Sandbox + standard tools (unexported: sandboxPolicy, buildTools)
-	workDir, _ := os.Getwd()
+	workDir, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("run: get working directory: %w", err)
+	}
 	policy := sandboxPolicy(cfg.Sandbox)
 	sb, err := native.NewWithPolicy(workDir, policy)
 	runToolList := []string{"shell", "read", "write", "ls", "grep", "websearch", "webfetch", "settings"}

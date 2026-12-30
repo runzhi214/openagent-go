@@ -105,5 +105,7 @@ func TestShellPythonHTTPServer(t *testing.T) {
 	t.Logf("stderr content: %q", string(stderrContent))
 
 	// Cleanup
-	exec.Command("kill", fmt.Sprintf("%d", proc.PID)).Run()
+	if err := exec.Command("kill", fmt.Sprintf("%d", proc.PID)).Run(); err != nil {
+		t.Logf("cleanup kill failed: %v", err)
+	}
 }

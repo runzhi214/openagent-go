@@ -68,7 +68,7 @@ func TestChunkTextPrefersBreakPoints(t *testing.T) {
 
 func TestBuildTextMessageShape(t *testing.T) {
 	msg := BuildTextMessage("user1", "ctx-1", "你好")
-	raw, _ := json.Marshal(msg)
+	raw := testMustJSON(t, msg)
 	var m struct {
 		FromUserID   string `json:"from_user_id"`
 		ToUserID     string `json:"to_user_id"`
@@ -101,7 +101,7 @@ func TestBuildMediaMessageShape(t *testing.T) {
 	msg := BuildMediaMessage("user1", "ctx-1", []map[string]any{
 		{"type": 2, "image_item": map[string]any{"media": map[string]any{"encrypt_query_param": "p", "aes_key": "k"}}},
 	})
-	raw, _ := json.Marshal(msg)
+	raw := testMustJSON(t, msg)
 	var m struct {
 		ItemList []struct {
 			Type      int `json:"type"`

@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"runtime"
@@ -21,11 +22,12 @@ import (
 )
 
 // QR authorization endpoints (official, from the open-source wecom-cli).
-// Vars (not consts) so tests can redirect them to a fake server.
+// Injected at build time via -ldflags -X (see build.sh); tests redirect them
+// to a fake server.
 var (
-	qrGenerateURL = "https://work.weixin.qq.com/ai/qc/generate"
-	qrQueryURL    = "https://work.weixin.qq.com/ai/qc/query_result"
-	qrCodePage    = "https://work.weixin.qq.com/ai/qc/gen"
+	qrGenerateURL string
+	qrQueryURL    string
+	qrCodePage    string
 
 	// Source identifies this client to the QR service (observability /
 	// quota attribution). The official CLI uses "wecom_cli_external".
@@ -127,7 +129,9 @@ func PollQRResult(ctx context.Context, scode string, onStatus func(status string
 		}
 		var out qrQueryResponse
 		decodeErr := json.NewDecoder(resp.Body).Decode(&out)
-		resp.Body.Close()
+		if err := resp.Body.Close(); err != nil {
+			slog.Debug("wecom: close QR response body failed", "error", err)
+		}
 		if resp.StatusCode >= 400 {
 			time.Sleep(pollInterval)
 			continue

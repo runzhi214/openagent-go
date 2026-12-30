@@ -153,7 +153,9 @@ func sha256Hex(data []byte) string {
 // hmacSHA256 returns the hex-encoded HMAC-SHA256 of data keyed by key.
 func hmacSHA256(key, data string) string {
 	mac := hmac.New(sha256.New, []byte(key))
-	mac.Write([]byte(data))
+	if _, err := mac.Write([]byte(data)); err != nil {
+		return ""
+	}
 	return hex.EncodeToString(mac.Sum(nil))
 }
 

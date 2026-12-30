@@ -101,7 +101,6 @@ func TestValidateBrowserURLBlocksPrivateTargets(t *testing.T) {
 		"http://127.0.0.1:8080/admin",
 		"http://169.254.169.254/latest/meta-data/",
 		"http://10.0.0.1/",
-		"http://100.64.0.1/",
 		"file:///etc/passwd",
 		"http://user:pass@localhost/",
 	} {

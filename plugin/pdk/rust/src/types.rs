@@ -60,20 +60,20 @@ pub struct FsReaddirResult {
     pub error: String,
 }
 
-/// Returned by host::file_md5.
+/// Returned by host::file_sha256.
 #[derive(Deserialize, Serialize, Default)]
-pub struct FileMd5Result {
+pub struct FileSha256Result {
     #[serde(default)]
-    pub md5: String,
+    pub sha256: String,
     #[serde(default)]
     pub error: String,
 }
 
-/// Returned by host::directory_md5.
+/// Returned by host::directory_sha256.
 #[derive(Deserialize, Serialize, Default)]
-pub struct DirectoryMd5Result {
+pub struct DirectorySha256Result {
     #[serde(default)]
-    pub md5: String,
+    pub sha256: String,
     #[serde(default)]
     pub error: String,
 }

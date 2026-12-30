@@ -122,7 +122,7 @@ func readLines(r io.Reader, ch chan<- openagent.ToolStreamChunk, done chan<- str
 		}:
 		default:
 		}
-		io.Copy(io.Discard, r)
+		drainQuietly(r)
 	}
 }
 
@@ -310,24 +310,27 @@ func (s *Sandbox) unconfinedRunStream(ctx context.Context, cmd *openagent.Comman
 		// exits (c.Wait returns), one when ctx expires. readLines get
 		// EOF from whichever wins, done channels fire, goroutine exits.
 		go func() {
-			err := c.Wait()
 			// Write exit code so the model can check it via read.
 			if cmd.ExitCodeW != nil {
 				code := 0
-				if ee, ok := err.(*exec.ExitError); ok {
-					code = ee.ExitCode()
-				} else if err != nil {
-					code = -1
+				if err := c.Wait(); err != nil {
+					if ee, ok := err.(*exec.ExitError); ok {
+						code = ee.ExitCode()
+					} else {
+						code = -1
+					}
 				}
 				fmt.Fprintf(cmd.ExitCodeW, "%d", code)
+			} else if err := c.Wait(); err != nil {
+				logWaitError(err)
 			}
-			soutW.Close()
-			serrW.Close()
+			closePipeQuietly(soutW)
+			closePipeQuietly(serrW)
 		}()
 		go func() {
 			<-ctx.Done()
-			soutW.Close()
-			serrW.Close()
+			closePipeQuietly(soutW)
+			closePipeQuietly(serrW)
 		}()
 
 		done := make(chan struct{}, 2)

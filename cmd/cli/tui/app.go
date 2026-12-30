@@ -2,6 +2,8 @@ package tui
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"os"
 	"sort"
 
@@ -34,13 +36,24 @@ import (
 // ctx is the parent context (from main.go's signal handler); the TUI derives
 // a cancelable child so ctrl+c kills both the TUI and the ACP server.
 // cfg provides everything: models, memory, capabilities, and the TUI section.
+func cleanupPipe(f *os.File) {
+	if f == nil {
+		return
+	}
+	if err := f.Close(); err != nil {
+		slog.Debug("tui: close pipe failed", "error", err)
+	}
+}
+
 func StartInteractiveTUI(ctx context.Context, cfg config.Config) error {
 	// Some environments (SSH sessions, tmux-derived TERMs, sanitized
 	// sandboxes) lack a usable TERM; fall back to xterm-256color so
 	// lipgloss renders colors and box drawing correctly. An existing
 	// valid value is kept untouched.
 	if os.Getenv("TERM") == "" {
-		_ = os.Setenv("TERM", "xterm-256color")
+		if err := os.Setenv("TERM", "xterm-256color"); err != nil {
+			return fmt.Errorf("tui: set TERM: %w", err)
+		}
 	}
 
 	tuiCfg := cfg.TUI
@@ -53,7 +66,10 @@ func StartInteractiveTUI(ctx context.Context, cfg config.Config) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	workDir, _ := os.Getwd()
+	workDir, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("tui: get working directory: %w", err)
+	}
 
 	model := chat.NewModel(ctx, cancel, workDir, ver, tuiCfg.Mode, tuiCfg.Colors.LogoColor, tuiCfg.LogoGradient)
 	// Seed the welcome footer's MCP indicator from settings; the wire
@@ -76,7 +92,7 @@ func StartInteractiveTUI(ctx context.Context, cfg config.Config) error {
 
 	go startACPInProcess(ctx, p, cfg, ver)
 
-	_, err := p.Run()
+	_, err = p.Run()
 	return err
 }
 
@@ -95,8 +111,8 @@ func startACPInProcess(ctx context.Context, p *tea.Program, cfg config.Config, v
 	}
 	clientR, serverW, err := os.Pipe()
 	if err != nil {
-		_ = serverR.Close()
-		_ = clientW.Close()
+		cleanupPipe(serverR)
+		cleanupPipe(clientW)
 		p.Send(chat.AcpErrorMsg(err))
 		return
 	}
@@ -106,8 +122,8 @@ func startACPInProcess(ctx context.Context, p *tea.Program, cfg config.Config, v
 		if err := server.RunACPTransport(ctx, &cfg, serverW, serverR); err != nil {
 			p.Send(chat.AcpErrorMsg(err))
 		}
-		_ = serverW.Close()
-		_ = serverR.Close()
+		cleanupPipe(serverW)
+		cleanupPipe(serverR)
 	}()
 
 	// ACP client: connect and handshake.
@@ -120,8 +136,8 @@ func startACPInProcess(ctx context.Context, p *tea.Program, cfg config.Config, v
 	}); err != nil {
 		// Closing the client write end signals EOF to the server reader so
 		// its goroutine can exit instead of blocking forever.
-		_ = clientW.Close()
-		_ = clientR.Close()
+		cleanupPipe(clientW)
+		cleanupPipe(clientR)
 		p.Send(chat.AcpErrorMsg(err))
 		return
 	}

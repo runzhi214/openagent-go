@@ -37,7 +37,10 @@ func RunREST(ctx context.Context, cfg *config.Config) error {
 	_, modelInfos := buildModels(cfg.Provider)
 	m := resolveModel(cfg.Model, modelInfos)
 
-	workDir, _ := os.Getwd()
+	workDir, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("REST: get working directory: %w", err)
+	}
 	sb, err := native.NewWithPolicy(workDir, sandboxPolicy(cfg.Sandbox))
 	restToolList := []string{"shell", "read", "write", "edit", "ls", "grep", "websearch", "webfetch", "settings"}
 	if caps.OnBrowser() {
@@ -141,7 +144,7 @@ func RunREST(ctx context.Context, cfg *config.Config) error {
 			// Sanitized like the artifact writer (result.go): a hostile
 			// session id must not escape the artifact root tree.
 			dir := filepath.Join(opentool.ArtifactRoot(), "sess-"+openagent.SanitizeName(sessionID))
-			_ = os.RemoveAll(dir)
+			removeAllQuietly(dir)
 		}).
 		WithApproverEnabled(caps.OnApprover()).
 		WithProcessDir(opentool.ArtifactRoot())
@@ -223,7 +226,9 @@ func RunREST(ctx context.Context, cfg *config.Config) error {
 	mux.Handle("/api/plugins/", cliwasm.HTTPHandler())
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"status":"ok"}`))
+		if _, err := w.Write([]byte(`{"status":"ok"}`)); err != nil {
+			slog.Debug("REST: health response write failed", "error", err)
+		}
 	})
 
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
@@ -247,7 +252,9 @@ func RunREST(ctx context.Context, cfg *config.Config) error {
 		// Bounded shutdown: SSE long-pollers can block Close() forever.
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		srv.Shutdown(shutdownCtx)
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			slog.Debug("REST: server shutdown failed", "error", err)
+		}
 	}()
 
 	// Register the settings watcher for the reload action. REST mode has

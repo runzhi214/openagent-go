@@ -28,7 +28,10 @@ func RunReloadSignalLoop(ctx context.Context, sigCh <-chan os.Signal) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-sigCh:
+		case _, ok := <-sigCh:
+			if !ok {
+				return
+			}
 			drainSignals(sigCh)
 			reloadOnce()
 		}
@@ -40,7 +43,10 @@ func RunReloadSignalLoop(ctx context.Context, sigCh <-chan os.Signal) {
 func drainSignals(sigCh <-chan os.Signal) {
 	for {
 		select {
-		case <-sigCh:
+		case _, ok := <-sigCh:
+			if !ok {
+				return
+			}
 		default:
 			return
 		}

@@ -100,7 +100,7 @@ func TestWriteFileWithinWorkspace(t *testing.T) {
 func TestListDir(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
-	os.MkdirAll(filepath.Join(dir, "sub"), 0755)
+	testMustMkdirAll(t, filepath.Join(dir, "sub"), 0755)
 
 	l := NewListDir(dir)
 	out := l.Execute(context.Background(), []byte(`{}`))

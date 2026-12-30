@@ -199,7 +199,7 @@ type OVSessionConfig struct {
 type EmbeddingConfig struct {
 	Provider string `json:"provider,omitempty"` // "openai" (OpenAI-compatible /embeddings)
 	Model    string `json:"model,omitempty"`    // e.g. "text-embedding-3-small"
-	BaseURL  string `json:"base_url,omitempty"` // e.g. "https://api.openai.com/v1"
+	BaseURL  string `json:"base_url,omitempty"` // e.g. "https://<provider>/v1"
 	APIKey   string `json:"api_key,omitempty" sensitive:"true"`
 }
 

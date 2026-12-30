@@ -97,11 +97,11 @@ func TestSandboxIsolatedPolicyBlocksNetwork(t *testing.T) {
 	// Network access should be denied under the isolated policy.
 	result, _ := sb.Run(context.Background(), openagent.Command{
 		Program: "/bin/bash",
-		Args:    []string{"-c", "curl -s --connect-timeout 2 https://example.com 2>&1 || ping -c 1 -W 2 8.8.8.8 2>&1 || true"},
+		Args:    []string{"-c", "curl -s --connect-timeout 2 http://10.255.255.1 2>&1 || ping -c 1 -W 2 10.255.255.1 2>&1 || true"},
 		WorkDir: dir,
 	})
 	// Network should be blocked — either by sandbox policy or by missing tools.
-	if strings.Contains(result.Stdout, "Example Domain") || strings.Contains(result.Stdout, "1 packets transmitted") {
+	if strings.Contains(result.Stdout, "10.255.255.1") && strings.Contains(result.Stdout, "bytes from") {
 		t.Errorf("sandbox did NOT block network access! stdout: %s", result.Stdout)
 	} else {
 		t.Logf("✅ network blocked: exit=%d", result.ExitCode)

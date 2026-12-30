@@ -28,6 +28,15 @@ import (
 	"github.com/yusheng-g/openagent-go/cmd/cli/tui/utils"
 )
 
+func mustModel(t *testing.T, v any) *Model {
+	t.Helper()
+	m, ok := v.(*Model)
+	if !ok || m == nil {
+		t.Fatalf("expected *Model, got %T", v)
+	}
+	return m
+}
+
 func newTestModel() *Model {
 	ctx, cancel := context.WithCancel(context.Background())
 	return NewModel(ctx, cancel, "/tmp", "test-version", "manual", "", nil)
@@ -36,7 +45,7 @@ func newTestModel() *Model {
 func TestUpKeyFreezesAutoScroll(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.needAutoScroll {
 		t.Error("up key on empty input should freeze auto-scroll")
 	}
@@ -47,7 +56,7 @@ func TestWheelUpFreezesAutoScroll(t *testing.T) {
 	m.messages = append(m.messages, ChatMessage{Role: "assistant", Content: strings.Repeat("line\n", 50), TurnId: 0})
 	m.chatViewport.SetContent(m.renderMessages())
 	upd, _ := m.Update(tea.MouseWheelMsg{X: 5, Y: 0, Button: tea.MouseWheelUp})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.needAutoScroll {
 		t.Error("wheel up should freeze auto-scroll")
 	}
@@ -59,7 +68,7 @@ func TestWheelDownSyncsAutoScrollWithBottom(t *testing.T) {
 	m.chatViewport.SetContent(m.renderMessages())
 	m.chatViewport.GotoTop()
 	upd, _ := m.Update(tea.MouseWheelMsg{X: 5, Y: 0, Button: tea.MouseWheelDown})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.needAutoScroll != m2.isNearBottom() {
 		t.Error("wheel down should re-enable auto-scroll exactly when near bottom")
 	}
@@ -68,7 +77,7 @@ func TestWheelDownSyncsAutoScrollWithBottom(t *testing.T) {
 func TestWheelIgnoredOutsideViewport(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.Update(tea.MouseWheelMsg{X: 5, Y: 999, Button: tea.MouseWheelUp})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if !m2.needAutoScroll {
 		t.Error("wheel below the viewport must not touch auto-scroll")
 	}
@@ -80,7 +89,7 @@ func TestWheelIgnoredOutsideViewport(t *testing.T) {
 func TestUsageUpdateSetsTokens(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.Update(usageUpdateMsg{used: 12300, total: 1000000})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.usedTokens != 12300 || m2.contextSize != 1000000 {
 		t.Errorf("usage = %d/%d, want 12300/1000000", m2.usedTokens, m2.contextSize)
 	}
@@ -222,7 +231,7 @@ func TestEscClearsInputFirst(t *testing.T) {
 	m := newTestModel()
 	m.chatTextarea.SetValue("hello")
 	upd, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.chatTextarea.Value() != "" {
 		t.Error("first esc should clear the input")
 	}
@@ -250,7 +259,7 @@ func TestCtrlCClearsInputFirst(t *testing.T) {
 	if cmd != nil {
 		t.Error("ctrl+c with pending input must not quit")
 	}
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.chatTextarea.Value() != "" {
 		t.Error("ctrl+c should clear the input")
 	}
@@ -308,7 +317,7 @@ func TestCtrlCQuitArmExpires(t *testing.T) {
 
 	// The lapse tick disarms and clears the hint.
 	upd, _ := m.Update(quitArmTickMsg{})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.quitArmedAt.IsZero() || m.notifyMsg != "" {
 		t.Fatalf("tick must disarm, got armed=%v hint=%q", !m.quitArmedAt.IsZero(), m.notifyMsg)
 	}
@@ -531,7 +540,7 @@ func TestNewSessionMsgBareCreationKeepsTranscript(t *testing.T) {
 	m.messages = append(m.messages, ChatMessage{Role: "user", Content: "hi", TurnId: 0})
 	m.usedTokens, m.contextSize, m.promptCount = 123, 0, 2
 	upd, _ := m.Update(newSessionMsg{sessionID: "sess-new"})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.activeSessionID != "sess-new" {
 		t.Errorf("activeSessionID = %q, want sess-new", m2.activeSessionID)
 	}
@@ -590,7 +599,7 @@ func TestNewSessionMsgDrainsDeferredFirstPrompt(t *testing.T) {
 	m.messages = append(m.messages, ChatMessage{Role: "user", Content: "first question", TurnId: 0})
 	m.loading = true
 	upd, _ := m.Update(newSessionMsg{sessionID: "sess-boot"})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.activeSessionID != "sess-boot" {
 		t.Errorf("activeSessionID = %q, want sess-boot", m2.activeSessionID)
 	}
@@ -644,7 +653,7 @@ func TestBootReadyMsgFetchesConfigOptions(t *testing.T) {
 		t.Fatal("boot without options must fire the list-config-options command")
 	}
 	upd, _ := m.Update(configOptionsMsg{opts: testModelOptions()})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if got := m2.currentModel(); got != "m1" {
 		t.Errorf("currentModel = %q, want m1 (welcome badge source)", got)
 	}
@@ -697,7 +706,7 @@ func TestConfigOptionsMsgOpensPendingModelsPanel(t *testing.T) {
 	m.pendingModelsPanel = true
 	m.loading = true
 	upd, _ := m.Update(configOptionsMsg{opts: testModelOptions()})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if !m2.panelOpen || m2.panelMode != panelModeModels {
 		t.Errorf("picker must open on models mode, open=%v mode=%v", m2.panelOpen, m2.panelMode)
 	}
@@ -721,7 +730,7 @@ func TestConfigOptionsMsgErrClearsPendingModels(t *testing.T) {
 	m := newTestModel()
 	m.pendingModelsPanel = true
 	upd, _ := m.Update(configOptionsMsg{err: fmt.Errorf("boom")})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.pendingModelsPanel {
 		t.Error("failed fetch must clear pendingModelsPanel")
 	}
@@ -746,7 +755,7 @@ func TestModelPickWithoutSessionHoldsPick(t *testing.T) {
 	m.panelMode = panelModeModels
 	m.panelIdx = 1 // pick "m2" (index 0 is the current default)
 	upd, cmd := m.execSelectedModel()
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.panelOpen {
 		t.Error("picking must close the picker")
 	}
@@ -766,7 +775,7 @@ func TestModelPickWithoutSessionHoldsPick(t *testing.T) {
 	// into a set_config_option command (non-nil), and the transcript stays
 	// untouched.
 	m3, setCmd := m2.Update(newSessionMsg{sessionID: "sess-boot", configOptions: testModelOptions()})
-	m4 := m3.(*Model)
+	m4 := mustModel(t, m3)
 	if m4.pendingConfigSet != nil {
 		t.Error("pendingConfigSet must clear once applied")
 	}
@@ -784,7 +793,7 @@ func TestNewSessionMsgErrClearsPendingModels(t *testing.T) {
 	m := newTestModel()
 	m.pendingModelsPanel = true
 	upd, _ := m.Update(newSessionMsg{err: fmt.Errorf("boom")})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.pendingModelsPanel {
 		t.Error("failed creation must clear pendingModelsPanel")
 	}
@@ -809,7 +818,7 @@ func TestModePickHoldsUntilSessionLoad(t *testing.T) {
 	m.panelMode = panelModeConfig
 	m.panelIdx = 0 // "auto" (current is manual)
 	upd, cmd := m.execSelectedConfig()
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if cmd != nil {
 		t.Error("a held mode pick must not create a session")
 	}
@@ -822,7 +831,7 @@ func TestModePickHoldsUntilSessionLoad(t *testing.T) {
 	}
 
 	m3, setCmd := m2.Update(sessionLoadedMsg{sessionID: "acp_loaded", mode: "manual"})
-	m4 := m3.(*Model)
+	m4 := mustModel(t, m3)
 	if m4.pendingConfigSet != nil {
 		t.Error("pendingConfigSet must clear once applied to the loaded session")
 	}
@@ -864,7 +873,7 @@ func TestTabAcceptsSuggestionOnEmptyInput(t *testing.T) {
 	m.suggestion = "帮我做一个 PPT"
 	old := m.suggestion
 	upd, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.chatTextarea.Value() != "帮我做一个 PPT" {
 		t.Errorf("tab should fill the suggestion, got %q", m2.chatTextarea.Value())
 	}
@@ -878,7 +887,7 @@ func TestTabDoesNotOverwriteInput(t *testing.T) {
 	m.suggestion = "should not replace this"
 	m.chatTextarea.SetValue("user typed text")
 	upd, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	// With text present tab falls through to the textarea: the typed text
 	// must not be replaced by the suggestion.
 	if got := m2.chatTextarea.Value(); got == m.suggestion {
@@ -1078,7 +1087,7 @@ func sampleConfigOptions() []openacp.SessionConfigOption {
 func TestOpenSessionsPanelSetsMode(t *testing.T) {
 	m := newTestModel()
 	m2, _ := m.openSessionsPanel()
-	mm := m2.(*Model)
+	mm := mustModel(t, m2)
 	if !mm.panelOpen || mm.panelMode != panelModeSessions {
 		t.Errorf("panelOpen=%v panelMode=%d, want open sessions panel", mm.panelOpen, mm.panelMode)
 	}
@@ -1091,7 +1100,7 @@ func TestLoadSessionsMsgPopulatesItems(t *testing.T) {
 	m := newTestModel()
 	m.sessionsLoading = true
 	upd, _ := m.Update(loadSessionsMsg{items: []sessionItem{{id: "a", title: "A"}, {id: "b", title: "B"}}})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.sessionsLoading {
 		t.Error("sessionsLoading should clear on response")
 	}
@@ -1116,7 +1125,7 @@ func TestExecSelectedSessionClearsAndLoads(t *testing.T) {
 	m.panelMode = panelModeSessions
 	m.panelIdx = 0
 	upd, cmd := m.panelExecute()
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.panelOpen {
 		t.Error("panel should close after selecting a session")
 	}
@@ -1153,7 +1162,7 @@ func TestSessionLoadedMsgSwitchesState(t *testing.T) {
 	m.replaying = true
 	m.loading = true
 	upd, _ := m.Update(sessionLoadedMsg{sessionID: "sess-new", configOptions: sampleConfigOptions(), mode: "plan"})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.activeSessionID != "sess-new" {
 		t.Errorf("activeSessionID = %q", m2.activeSessionID)
 	}
@@ -1183,7 +1192,7 @@ func TestModelOptionsAndCurrent(t *testing.T) {
 func TestOpenModelsPanelEmptyCloses(t *testing.T) {
 	m := newTestModel() // no config options cached
 	upd, _ := m.executeCommand(panelCommand{slash: "/models", action: actionModels})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.panelOpen {
 		t.Error("models panel with no options must close itself")
 	}
@@ -1192,7 +1201,7 @@ func TestOpenModelsPanelEmptyCloses(t *testing.T) {
 func TestConfigSetMsgUpdatesAndStatus(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.Update(configSetMsg{configOptions: sampleConfigOptions()})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if m2.currentModel() != "deepseek-v4" {
 		t.Errorf("currentModel = %q", m2.currentModel())
 	}
@@ -1204,7 +1213,7 @@ func TestConfigSetMsgUpdatesAndStatus(t *testing.T) {
 func TestUserMessageMsgAppendsUser(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.Update(userMessageMsg{text: "replayed hi"})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if n := len(m2.messages); n != 1 || m2.messages[n-1].Role != "user" || m2.messages[n-1].Content != "replayed hi" {
 		t.Errorf("messages = %+v", m2.messages)
 	}
@@ -1215,7 +1224,7 @@ func TestEnterHeldDuringReplay(t *testing.T) {
 	m.replaying = true
 	m.chatTextarea.SetValue("hello")
 	upd, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if cmd != nil {
 		t.Error("enter during replay must not send")
 	}
@@ -1229,7 +1238,7 @@ func TestEnterHeldDuringReplay(t *testing.T) {
 func TestToolCallMsgAppendsAndUpdates(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.Update(toolCallMsg{id: "tc1", title: "bash_exec", status: toolRunning, input: `{"command":"ls"}`})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if n := len(m2.messages); n != 1 {
 		t.Fatalf("messages = %d, want 1", n)
 	}
@@ -1239,7 +1248,7 @@ func TestToolCallMsgAppendsAndUpdates(t *testing.T) {
 	}
 	// Same ID updates the same row: status → done, no new message.
 	upd, _ = m2.Update(toolCallMsg{id: "tc1", title: "bash_exec", status: toolDone, output: "ok"})
-	m3 := upd.(*Model)
+	m3 := mustModel(t, upd)
 	if len(m3.messages) != 1 {
 		t.Fatalf("update must reuse the row, got %d messages", len(m3.messages))
 	}
@@ -1723,7 +1732,7 @@ func TestUpDownKeysBrowseHistoryOnlyOnSingleLine(t *testing.T) {
 	// Single-line input: ↑ browses history.
 	m.chatTextarea.SetValue("typed")
 	upd, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if cmd != nil {
 		t.Error("↑ on single-line input must not return a cmd")
 	}
@@ -2077,7 +2086,7 @@ func TestModePanelAppliesViaSetConfigOption(t *testing.T) {
 	m2 := toggleMode(t, m)
 	m2.panelIdx = 3 // "plan"
 	upd, cmd := m2.panelExecute()
-	m3 := upd.(*Model)
+	m3 := mustModel(t, upd)
 	if m3.mode != "plan" {
 		t.Errorf("mode after pick = %q, want plan", m3.mode)
 	}
@@ -2096,7 +2105,7 @@ func TestModePanelAppliesViaSetConfigOption(t *testing.T) {
 		t.Errorf("picker must preselect plan, idx=%d", m4.configPickerIndex("mode"))
 	}
 	upd2, cmd2 := m4.panelExecute() // current mode: no-op
-	m5 := upd2.(*Model)
+	m5 := mustModel(t, upd2)
 	if m5.mode != "plan" || m5.panelOpen {
 		t.Errorf("re-pick must keep mode and close, mode=%q open=%v", m5.mode, m5.panelOpen)
 	}
@@ -2277,7 +2286,7 @@ func TestThoughtLevelOpensPanel(t *testing.T) {
 	}
 	m2.panelIdx = 1 // "low"
 	upd, cmd := m2.panelExecute()
-	m3 := upd.(*Model)
+	m3 := mustModel(t, upd)
 	if m3.panelOpen {
 		t.Error("picking must close the picker")
 	}
@@ -2653,19 +2662,19 @@ func TestInputQueueDrainsOnPromptDone(t *testing.T) {
 	m.inputQueue = []string{"a", "b"}
 
 	upd, _ := m.Update(promptDoneMsg{})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.inputQueue) != 1 || !m.loading {
 		t.Fatalf("after first done: queue=%v loading=%v, want [b] loading=true", m.inputQueue, m.loading)
 	}
 
 	upd, _ = m.Update(promptDoneMsg{})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.inputQueue) != 0 || !m.loading {
 		t.Fatalf("after second done: queue=%v loading=%v, want empty loading=true", m.inputQueue, m.loading)
 	}
 
 	upd, _ = m.Update(promptDoneMsg{})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.loading || m.statusText != "" {
 		t.Errorf("after drain: loading=%v status=%q, want idle", m.loading, m.statusText)
 	}
@@ -2677,7 +2686,7 @@ func TestToggleLineNumbersFlipsTextarea(t *testing.T) {
 		t.Fatal("line numbers should default off")
 	}
 	m2, _ := m.executeCommand(panelCommand{slash: "/toggle_linenumbers", action: actionToggleLineNumbers})
-	mm := m2.(*Model)
+	mm := mustModel(t, m2)
 	if !mm.chatTextarea.ShowLineNumbers {
 		t.Error("/toggle_linenumbers should turn line numbers on")
 	}
@@ -2691,7 +2700,7 @@ func TestToggleLineNumbersFlipsTextarea(t *testing.T) {
 func TestHelpCommandOpensPanel(t *testing.T) {
 	m := newTestModel()
 	m2, _ := m.executeCommand(panelCommand{slash: "/help", action: actionHelp})
-	mm := m2.(*Model)
+	mm := mustModel(t, m2)
 	if !mm.panelOpen || mm.panelMode != panelModeHelp {
 		t.Errorf("panelOpen=%v panelMode=%d, want open help panel", mm.panelOpen, mm.panelMode)
 	}
@@ -2714,7 +2723,7 @@ func TestStaleHelpModeDoesNotSwallowKeys(t *testing.T) {
 	m.panelOpen = true
 	m.panelMode = panelModeHelp
 	upd, _ := m.Update(tea.KeyPressMsg{Code: 'x'})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.panelOpen {
 		t.Fatal("help should close")
 	}
@@ -2809,7 +2818,7 @@ func TestConfigSetMsgReturnsNotifyCmd(t *testing.T) {
 	upd, cmd := m.Update(configSetMsg{configOptions: []openacp.SessionConfigOption{
 		{ID: "model", Name: "Model", Type: "select", CurrentValue: "gpt-4o"},
 	}})
-	mm := upd.(*Model)
+	mm := mustModel(t, upd)
 	if mm.notifyMsg == "" {
 		t.Error("config change should raise a toast")
 	}
@@ -2988,12 +2997,12 @@ func TestInterruptQueueDrainsOnPromptDone(t *testing.T) {
 	// Interrupt with empty input: esc rides the cancel path (the ACP call
 	// itself is a no-op without a wired session); input stays usable.
 	upd, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 
 	// The next message typed while the cancel is in flight must queue.
 	m.chatTextarea.SetValue("next round")
 	upd, _ = enterKey(m)
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.inputQueue) != 1 || m.inputQueue[0] != "next round" {
 		t.Fatalf("message must queue while cancelling, got %v", m.inputQueue)
 	}
@@ -3004,7 +3013,7 @@ func TestInterruptQueueDrainsOnPromptDone(t *testing.T) {
 	// The cancelled turn lands: prompt_done clears loading and the queue
 	// head auto-starts as the next turn.
 	upd, _ = m.Update(promptDoneMsg{})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.inputQueue) != 0 {
 		t.Fatalf("queue must drain on prompt_done, got %v", m.inputQueue)
 	}
@@ -3038,7 +3047,7 @@ func TestNewClearsPendingPermissionDialog(t *testing.T) {
 	}
 
 	upd, _ := m.executeCommand(panelCommand{slash: "/new", action: actionNew})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.permissionReq != nil {
 		t.Fatal("/new left the permission dialog pending — the page is mute")
 	}
@@ -3073,7 +3082,7 @@ func TestPermissionRequestRacingResetAutoCancelled(t *testing.T) {
 	m.loading = true // streaming
 
 	upd, _ := m.executeCommand(panelCommand{slash: "/new", action: actionNew})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.activeSessionID != "" || m.loading {
 		t.Fatal("/new must reset to the sessionless welcome page")
 	}
@@ -3085,7 +3094,7 @@ func TestPermissionRequestRacingResetAutoCancelled(t *testing.T) {
 			{OptionID: "allow_once", Name: "Allow once", Kind: openacp.PermissionAllowOnce},
 		},
 	}, replyCh: replyCh})
-	m = up2.(*Model)
+	m = mustModel(t, up2)
 	if m.permissionReq != nil {
 		t.Fatal("a request racing the reset must not open the dialog")
 	}
@@ -3134,14 +3143,14 @@ func TestNewWhileStreamingIgnoresStalePromptDone(t *testing.T) {
 
 	// The abandoned turn's prompt_done lands late: ignored.
 	up2, _ := m.Update(promptDoneMsg{steps: 3, epoch: 0})
-	m = up2.(*Model)
+	m = mustModel(t, up2)
 	if len(m.inputQueue) != 1 {
 		t.Fatalf("stale prompt_done drained the NEW turn's queue: %v", m.inputQueue)
 	}
 
 	// The fresh generation's bookkeeping still works.
 	up3, _ := m.Update(newSessionMsg{sessionID: "sess-2"})
-	m = up3.(*Model)
+	m = mustModel(t, up3)
 	if len(m.inputQueue) != 0 {
 		t.Errorf("new session must drain the deferred prompt, got %v", m.inputQueue)
 	}
@@ -3222,7 +3231,7 @@ func TestStatusCommandOpensMcpPanel(t *testing.T) {
 		{Name: "broken", Type: "stdio", Status: "failed"},
 	})
 	upd, _ := m.executeCommand(panelCommand{slash: "/status", action: actionStatus})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.panelOpen || m.panelMode != panelModeStatus {
 		t.Fatalf("/status did not open the status panel (open=%v mode=%v)", m.panelOpen, m.panelMode)
 	}
@@ -3234,7 +3243,7 @@ func TestStatusCommandOpensMcpPanel(t *testing.T) {
 	}
 	// Any key dismisses it (help/export pattern).
 	upd, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.panelOpen {
 		t.Error("status panel must be dismiss-only")
 	}
@@ -3247,7 +3256,7 @@ func TestPlanMsgPopulatesEntries(t *testing.T) {
 		{Content: "wire", Status: "completed"},
 		{Content: "verify", Status: "pending"},
 	}})
-	mm := upd.(*Model)
+	mm := mustModel(t, upd)
 	if len(mm.planEntries) != 3 || mm.planEntries[0].Status != "in_progress" {
 		t.Fatalf("planEntries = %+v", mm.planEntries)
 	}
@@ -3296,7 +3305,7 @@ func TestMarkContentDirtyStreamingThrottles(t *testing.T) {
 	}
 	// The flush msg rebuilds the viewport once.
 	upd, _ := m2.(*Model).Update(flushViewportMsg{})
-	m3 := upd.(*Model)
+	m3 := mustModel(t, upd)
 	if !m3.viewportDirty || m3.renderPending || m3.flushPending {
 		t.Errorf("after flush: dirty=%v renderPending=%v flushPending=%v, want only dirty", m3.viewportDirty, m3.renderPending, m3.flushPending)
 	}
@@ -3516,7 +3525,7 @@ func TestSearchPanelOpensAndFilters(t *testing.T) {
 		{Role: "assistant", Content: "world again"},
 	}
 	upd, _ := m.executeCommand(panelCommand{slash: "/search", action: actionSearch})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.panelOpen || m.panelMode != panelModeSearch {
 		t.Fatalf("panelOpen=%v mode=%d, want search panel", m.panelOpen, m.panelMode)
 	}
@@ -3535,7 +3544,7 @@ func TestSearchNoMatches(t *testing.T) {
 	m := newTestModel()
 	m.messages = []ChatMessage{{Role: "user", Content: "hello"}}
 	upd, _ := m.executeCommand(panelCommand{slash: "/search", action: actionSearch})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	for _, r := range "zzz" {
 		m.Update(tea.KeyPressMsg{Code: r})
 	}
@@ -3552,7 +3561,7 @@ func TestSearchEnterJumpsToMatch(t *testing.T) {
 		{Role: "assistant", Content: "second world"},
 	}
 	upd, _ := m.executeCommand(panelCommand{slash: "/search", action: actionSearch})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	for _, r := range "world" {
 		m.Update(tea.KeyPressMsg{Code: r})
 	}
@@ -3560,7 +3569,7 @@ func TestSearchEnterJumpsToMatch(t *testing.T) {
 	m.chatViewport.SetHeight(4)
 	m.Update(tea.KeyPressMsg{Code: tea.KeyDown}) // select result 1 (message 2)
 	m2, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	mm := m2.(*Model)
+	mm := mustModel(t, m2)
 	if mm.panelOpen {
 		t.Error("enter should close the search panel")
 	}
@@ -3575,7 +3584,7 @@ func TestSearchEnterJumpsToMatch(t *testing.T) {
 func TestSearchEscCloses(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.executeCommand(panelCommand{slash: "/search", action: actionSearch})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	m2, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m2.(*Model).panelOpen {
 		t.Error("esc should close the search panel")
@@ -3594,7 +3603,7 @@ func TestExportTranscriptWritesMarkdown(t *testing.T) {
 		{Role: "tool", TurnId: 0, ToolCallID: "c1", ToolName: "bash", ToolStatus: toolDone, ToolInput: `{"cmd":"ls"}`, ToolOutput: "a.txt"},
 	}
 	upd, _ := m.executeCommand(panelCommand{slash: "/export", action: actionExport})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if !m2.panelOpen || m2.panelMode != panelModeExport {
 		t.Fatal("export should open the dismiss-only export dialog")
 	}
@@ -3630,7 +3639,7 @@ func TestExportEmptyTranscriptGuard(t *testing.T) {
 	m := newTestModel()
 	m.workDir = t.TempDir()
 	upd, _ := m.executeCommand(panelCommand{slash: "/export", action: actionExport})
-	m2 := upd.(*Model)
+	m2 := mustModel(t, upd)
 	if !m2.panelOpen || m2.panelMode != panelModeExport {
 		t.Fatal("empty export should still surface the dialog")
 	}
@@ -3723,7 +3732,7 @@ func TestEditPanelListsUserMessagesNewestFirst(t *testing.T) {
 		{Role: "user", Content: "new ask"},
 	}
 	upd, _ := m.executeCommand(panelCommand{slash: "/edit", action: actionEdit})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.panelOpen || m.panelMode != panelModeEdit {
 		t.Fatalf("panelOpen=%v mode=%d, want edit picker", m.panelOpen, m.panelMode)
 	}
@@ -3740,10 +3749,10 @@ func TestEditSelectionCopiesToInput(t *testing.T) {
 		{Role: "assistant", Content: "reply"},
 	}
 	upd, _ := m.executeCommand(panelCommand{slash: "/edit", action: actionEdit})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	m.Update(tea.KeyPressMsg{Code: tea.KeyDown}) // select the older message
 	m2, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	mm := m2.(*Model)
+	mm := mustModel(t, m2)
 	if mm.panelOpen {
 		t.Error("enter should close the edit picker")
 	}
@@ -3755,7 +3764,7 @@ func TestEditSelectionCopiesToInput(t *testing.T) {
 func TestEditEmptyTranscriptGuard(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.executeCommand(panelCommand{slash: "/edit", action: actionEdit})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.editableMessages()) != 0 {
 		t.Fatal("no user messages expected")
 	}
@@ -3825,8 +3834,8 @@ func TestThemeToggleIconTracksPreset(t *testing.T) {
 
 func TestPluginsPanelListsInstalled(t *testing.T) {
 	dir := t.TempDir()
-	os.MkdirAll(filepath.Join(dir, "skill-a"), 0o755)
-	os.MkdirAll(filepath.Join(dir, "skill-b"), 0o755)
+	testMustMkdirAll(t, filepath.Join(dir, "skill-a"), 0o755)
+	testMustMkdirAll(t, filepath.Join(dir, "skill-b"), 0o755)
 	os.WriteFile(filepath.Join(dir, "plugin.json"), []byte("{}"), 0o644)
 	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644)
 	setPluginsDir(dir)
@@ -3834,7 +3843,7 @@ func TestPluginsPanelListsInstalled(t *testing.T) {
 
 	m := newTestModel()
 	upd, _ := m.executeCommand(panelCommand{slash: "/plugins", action: actionPlugins})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.panelOpen || m.panelMode != panelModePlugins {
 		t.Fatalf("panelOpen=%v mode=%d, want plugins panel", m.panelOpen, m.panelMode)
 	}
@@ -3861,7 +3870,7 @@ func TestSplitTogglesTwoPaneLayout(t *testing.T) {
 	m.planEntries = []openacp.PlanEntry{{Content: "step", Status: "pending"}}
 
 	upd, _ := m.executeCommand(panelCommand{slash: "/split", action: actionSplit})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.splitView {
 		t.Fatal("splitView should turn on")
 	}
@@ -3884,7 +3893,7 @@ func TestSplitTogglesTwoPaneLayout(t *testing.T) {
 func TestScrollbarGapColumn(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.chatViewport.Width() != layout.GetTranscriptWidth(100) {
 		t.Errorf("viewport width = %d, want transcript width %d",
 			m.chatViewport.Width(), layout.GetTranscriptWidth(100))
@@ -4180,14 +4189,14 @@ func TestCompactCommandRegistered(t *testing.T) {
 func TestCompactCommandGuards(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.executeCommand(panelCommand{slash: "/compact", action: actionCompact})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.compacting || m.statusText != "Backend not connected" {
 		t.Errorf("nil backend must refuse, got %q", m.statusText)
 	}
 
 	m.acpSession = testAcpSession(t)
 	upd, _ = m.executeCommand(panelCommand{slash: "/compact", action: actionCompact})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.compacting || m.statusText != "No active session to compact" {
 		t.Errorf("no session must refuse, got %q", m.statusText)
 	}
@@ -4195,7 +4204,7 @@ func TestCompactCommandGuards(t *testing.T) {
 	m.activeSessionID = "s1"
 	m.loading = true
 	upd, _ = m.executeCommand(panelCommand{slash: "/compact", action: actionCompact})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.compacting || m.statusText != "Wait for the current turn to finish" {
 		t.Errorf("in-flight turn must refuse, got %q", m.statusText)
 	}
@@ -4212,20 +4221,20 @@ func TestCompactCommandLifecycle(t *testing.T) {
 	m.activeSessionID = "s1"
 
 	upd, _ := m.executeCommand(panelCommand{slash: "/compact", action: actionCompact})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.compacting || !m.loading || m.statusText != "Compacting context..." {
 		t.Fatalf("compact should start, got compacting=%v loading=%v status=%q",
 			m.compacting, m.loading, m.statusText)
 	}
 
 	upd, _ = m.Update(agentMessageMsg{text: "Manual context compaction complete.\n"})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.messages) != 0 {
 		t.Errorf("compact response must not append transcript messages, got %d", len(m.messages))
 	}
 
 	upd, _ = m.Update(promptDoneMsg{})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.compacting || m.loading {
 		t.Error("prompt_done should end the compacting state")
 	}
@@ -4249,14 +4258,14 @@ func TestForkCommandRegistered(t *testing.T) {
 func TestForkCommandGuards(t *testing.T) {
 	m := newTestModel()
 	upd, _ := m.executeCommand(panelCommand{slash: "/fork", action: actionFork})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.statusText != "Backend not connected" {
 		t.Errorf("nil backend must refuse, got %q", m.statusText)
 	}
 
 	m.acpSession = testAcpSession(t)
 	upd, _ = m.executeCommand(panelCommand{slash: "/fork", action: actionFork})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.statusText != "No active session to fork" {
 		t.Errorf("no session must refuse, got %q", m.statusText)
 	}
@@ -4264,7 +4273,7 @@ func TestForkCommandGuards(t *testing.T) {
 	m.activeSessionID = "s1"
 	m.loading = true
 	upd, _ = m.executeCommand(panelCommand{slash: "/fork", action: actionFork})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.statusText != "Wait for the current turn to finish" {
 		t.Errorf("in-flight turn must refuse, got %q", m.statusText)
 	}
@@ -4283,7 +4292,7 @@ func TestForkCommandLifecycle(t *testing.T) {
 	m.usedTokens = 100
 
 	upd, _ := m.Update(sessionForkedMsg{sessionID: "s2", title: "t (forked)"})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.loading || !m.replaying || !m.replayBuffering {
 		t.Fatalf("fork should enter the loading state, got loading=%v replaying=%v buffering=%v",
 			m.loading, m.replaying, m.replayBuffering)
@@ -4297,11 +4306,11 @@ func TestForkCommandLifecycle(t *testing.T) {
 	}
 
 	upd, _ = m.Update(sessionLoadedMsg{sessionID: "s2"}) // settle the load
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 
 	// A failed fork only reports in the status bar; no view state changes.
 	upd, _ = m.Update(sessionForkedMsg{err: errors.New("session busy")})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.statusText != "Fork failed: session busy" {
 		t.Errorf("error status = %q", m.statusText)
 	}
@@ -4324,7 +4333,7 @@ func TestCompactBlockTwoStates(t *testing.T) {
 	vpW := layout.GetTranscriptWidth(m.width)
 
 	upd, _ := m.Update(contextCompactingMsg{totalMessages: 12})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.messages) != 1 || m.messages[0].Role != "compact" {
 		t.Fatalf("compacting should append one compact block, got %d", len(m.messages))
 	}
@@ -4338,13 +4347,13 @@ func TestCompactBlockTwoStates(t *testing.T) {
 	}
 
 	upd, _ = m.Update(contextCompactingMsg{})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.messages) != 1 {
 		t.Errorf("duplicate compacting update must not append, got %d blocks", len(m.messages))
 	}
 
 	upd, _ = m.Update(contextCompactedMsg{compressed: 12, freed: 3400})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.messages[0].CompactEnd.IsZero() {
 		t.Error("compacted event should stamp the end time")
 	}
@@ -4381,7 +4390,7 @@ func TestCompactBlockFailure(t *testing.T) {
 	m.inChat = true
 	m.Update(contextCompactingMsg{})
 	upd, _ := m.Update(contextCompactedMsg{errStr: "gateway timeout"})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	got, _ := m.renderMessageBlock(0, m.messages[0], layout.GetTranscriptWidth(m.width))
 	if !strings.Contains(utils.StripANSI(got), "Compaction failed: gateway timeout") {
 		t.Errorf("failure state should render the error:\n%s", utils.StripANSI(got))
@@ -4504,7 +4513,7 @@ func TestConfigOptionsMsgPopulatesOptions(t *testing.T) {
 	m := newTestModel()
 	opts := thoughtConfigOptions()
 	upd, _ := m.Update(configOptionsMsg{opts: opts})
-	mm := upd.(*Model)
+	mm := mustModel(t, upd)
 	if mm.currentModel() != "deepseek-v4" || mm.currentThoughtLevel() != "high" {
 		t.Errorf("configOptionsMsg should refresh model/thought, model=%q thought=%q", mm.currentModel(), mm.currentThoughtLevel())
 	}
@@ -4514,7 +4523,7 @@ func TestAcpSessionReadyMsgStoresOptions(t *testing.T) {
 	m := newTestModel()
 	opts := thoughtConfigOptions()
 	upd, _ := m.Update(AcpSessionReadyMsg("sess-boot", opts))
-	mm := upd.(*Model)
+	mm := mustModel(t, upd)
 	if mm.activeSessionID != "sess-boot" {
 		t.Errorf("sessionID = %q", mm.activeSessionID)
 	}
@@ -4948,7 +4957,7 @@ func TestScrollbarDrag(t *testing.T) {
 
 	// Track press above the thumb: jump so the cursor sits mid-thumb.
 	upd, _ := m.Update(tea.MouseClickMsg(tea.Mouse{X: m.scrollbarX(), Y: 2, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.sbarDrag {
 		t.Fatalf("track press did not start a drag")
 	}
@@ -4961,13 +4970,13 @@ func TestScrollbarDrag(t *testing.T) {
 
 	// Held-button motion, cursor drifting off the bar column.
 	upd, _ = m.Update(tea.MouseMotionMsg(tea.Mouse{X: 3, Y: 16, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if got := m.chatViewport.YOffset(); got == 0 {
 		t.Fatalf("motion did not scroll")
 	}
 
 	upd, _ = m.Update(tea.MouseReleaseMsg(tea.Mouse{X: 3, Y: 16, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.sbarDrag {
 		t.Fatalf("release did not end the drag")
 	}
@@ -4985,7 +4994,7 @@ func TestScrollbarDragGuards(t *testing.T) {
 
 	// Document fits: no drag even on the bar column.
 	upd, _ := m.Update(tea.MouseClickMsg(tea.Mouse{X: m.scrollbarX(), Y: 2, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.sbarDrag {
 		t.Fatalf("drag started on a document that fits")
 	}
@@ -4996,13 +5005,13 @@ func TestScrollbarDragGuards(t *testing.T) {
 	m.syncViewport()
 	// Off-column press.
 	upd, _ = m.Update(tea.MouseClickMsg(tea.Mouse{X: m.scrollbarX() - 1, Y: 2, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.sbarDrag {
 		t.Fatalf("drag started off the bar column")
 	}
 	// Press below the track.
 	upd, _ = m.Update(tea.MouseClickMsg(tea.Mouse{X: m.scrollbarX(), Y: m.chatViewport.Height() + 3, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.sbarDrag {
 		t.Fatalf("drag started below the track")
 	}
@@ -5024,12 +5033,12 @@ func TestBoxSelection(t *testing.T) {
 
 	// Press inside the transcript and drag right.
 	upd, _ := m.Update(tea.MouseClickMsg(tea.Mouse{X: 6, Y: 3, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.selection.active {
 		t.Fatalf("press did not anchor a selection")
 	}
 	upd, _ = m.Update(tea.MouseMotionMsg(tea.Mouse{X: 20, Y: 4, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.selectionSet() {
 		t.Fatalf("motion did not extend the selection")
 	}
@@ -5056,7 +5065,7 @@ func TestBoxSelection(t *testing.T) {
 	m.chatViewport.SetYOffset(yOff)
 	m.syncViewport()
 	upd, cmd := m.Update(tea.MouseReleaseMsg(tea.Mouse{X: 20, Y: 4, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.selection.active {
 		t.Fatalf("release did not end the selection drag")
 	}
@@ -5072,7 +5081,7 @@ func TestBoxSelection(t *testing.T) {
 
 	// The next press starts a fresh (empty) selection.
 	upd, _ = m.Update(tea.MouseClickMsg(tea.Mouse{X: 4, Y: 2, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.selectionSet() {
 		t.Fatalf("press did not reset the previous selection")
 	}
@@ -5087,14 +5096,14 @@ func TestBoxSelection(t *testing.T) {
 		t.Fatalf("unexpected short viewport row %q", plain)
 	}
 	upd, _ = m.Update(tea.MouseClickMsg(tea.Mouse{X: 6, Y: 3, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	upd, _ = m.Update(tea.MouseMotionMsg(tea.Mouse{X: 6 + 9, Y: 3, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if want := plain[5:15]; m.selectedText() != want {
 		t.Fatalf("selectedText = %q, want %q", m.selectedText(), want)
 	}
 	upd, cmd = m.Update(tea.MouseReleaseMsg(tea.Mouse{X: 6 + 9, Y: 3, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if cmd == nil {
 		t.Fatalf("release produced no copy command")
 	}
@@ -5113,9 +5122,9 @@ func TestSelectionClearsOnContentChange(t *testing.T) {
 	m.width, m.height = 120, 24
 	m.syncViewport()
 	upd, _ := m.Update(tea.MouseClickMsg(tea.Mouse{X: 6, Y: 2, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	upd, _ = m.Update(tea.MouseMotionMsg(tea.Mouse{X: 12, Y: 2, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.selectionSet() {
 		t.Fatalf("selection not set")
 	}
@@ -5123,16 +5132,16 @@ func TestSelectionClearsOnContentChange(t *testing.T) {
 	// below the selection, so wiping the gesture mid-drag would make
 	// selection unusable while the agent replies.
 	upd, _ = m.markContentDirty()
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if !m.selection.active || !m.selectionSet() {
 		t.Fatalf("content change killed an in-flight drag")
 	}
 	// Once released, the highlight is transient: the next content change
 	// drops it.
 	upd, _ = m.Update(tea.MouseReleaseMsg(tea.Mouse{X: 12, Y: 2, Button: tea.MouseLeft}))
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	upd, _ = m.markContentDirty()
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if m.selectionSet() || m.selection.active {
 		t.Fatalf("content change did not clear the released selection")
 	}
@@ -5272,7 +5281,7 @@ func TestReplayBuffersUntilLoadCompletes(t *testing.T) {
 	}
 
 	upd, _ := m.Update(sessionLoadedMsg{sessionID: "s1", title: "T"})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.replayBuf) != 0 {
 		t.Fatalf("buffer must be drained after the load")
 	}
@@ -5317,7 +5326,7 @@ func TestReplayBufferAppliedOnLoadError(t *testing.T) {
 	m.Update(userMessageMsg{text: "half loaded", createdAt: todayAt(10, 0)})
 
 	upd, _ := m.Update(sessionLoadedMsg{err: fmt.Errorf("boom")})
-	m = upd.(*Model)
+	m = mustModel(t, upd)
 	if len(m.messages) != 1 || m.messages[0].Content != "half loaded" {
 		t.Fatalf("buffered messages must survive a failed load, got %+v", m.messages)
 	}

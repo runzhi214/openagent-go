@@ -34,7 +34,7 @@ func startForkServer(t *testing.T, handler AgentHandler) (*io.PipeWriter, chan s
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(func() {
 		cancel()
-		_ = stdinW.Close()
+		testCloseWriter(stdinW)
 	})
 	go func() { _ = srv.RunTransport(ctx, stdoutW, stdinR) }()
 
@@ -61,7 +61,7 @@ func readResponse(t *testing.T, lines chan string, id string) map[string]any {
 			if err := json.Unmarshal([]byte(line), &m); err != nil {
 				continue
 			}
-			if fmt.Sprint(m["id"]) == id {
+			if idVal, ok := m["id"]; ok && fmt.Sprint(idVal) == id {
 				return m
 			}
 		case <-deadline:

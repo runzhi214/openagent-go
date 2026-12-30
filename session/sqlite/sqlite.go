@@ -31,9 +31,15 @@ func (s *Store) DB() *sql.DB { return s.db }
 // ── session.Store ──
 
 func (s *Store) Save(ctx context.Context, info session.SessionInfo) error {
-	dirsJSON, _ := json.Marshal(info.AdditionalDirectories)
-	metaJSON, _ := json.Marshal(info.Meta)
-	_, err := s.db.ExecContext(ctx,
+	dirsJSON, err := json.Marshal(info.AdditionalDirectories)
+	if err != nil {
+		return fmt.Errorf("sqlite sessions save: marshal directories: %w", err)
+	}
+	metaJSON, err := json.Marshal(info.Meta)
+	if err != nil {
+		return fmt.Errorf("sqlite sessions save: marshal meta: %w", err)
+	}
+	_, err = s.db.ExecContext(ctx,
 		`INSERT OR REPLACE INTO sessions
 		 (id, cwd, title, created_at, updated_at, additional_directories, meta)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -68,7 +74,7 @@ func (s *Store) List(ctx context.Context) ([]session.SessionInfo, error) {
 		}
 		list = append(list, *info)
 	}
-	if list == nil {
+	if len(list) == 0 {
 		list = []session.SessionInfo{}
 	}
 	return list, rows.Err()
@@ -131,17 +137,27 @@ func scanRows(rows *sql.Rows) (*session.SessionInfo, error) {
 }
 
 func buildInfo(id, cwd, title, createdRaw, updatedRaw, dirsJSON, metaJSON string) *session.SessionInfo {
-	created, _ := time.Parse(time.RFC3339, createdRaw)
-	updated, _ := time.Parse(time.RFC3339, updatedRaw)
+	created, err := time.Parse(time.RFC3339, createdRaw)
+	if err != nil {
+		created = time.Time{}
+	}
+	updated, err := time.Parse(time.RFC3339, updatedRaw)
+	if err != nil {
+		updated = time.Time{}
+	}
 
 	var dirs []string
 	if dirsJSON != "" && dirsJSON != "[]" {
-		json.Unmarshal([]byte(dirsJSON), &dirs)
+		if err := json.Unmarshal([]byte(dirsJSON), &dirs); err != nil {
+			dirs = nil
+		}
 	}
 
 	var meta map[string]any
 	if metaJSON != "" && metaJSON != "{}" {
-		json.Unmarshal([]byte(metaJSON), &meta)
+		if err := json.Unmarshal([]byte(metaJSON), &meta); err != nil {
+			meta = nil
+		}
 	}
 
 	return &session.SessionInfo{

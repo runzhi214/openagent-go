@@ -23,29 +23,34 @@ func TestListMessagesWireRoundtrip(t *testing.T) {
 	go func() {
 		defer stdinW.Close()
 		req := `{"jsonrpc":"2.0","id":"1","method":"session/list_messages","params":{"sessionId":"s1","limit":5}}` + "\n"
-		_, _ = io.WriteString(stdinW, req)
+		testWriteString(stdinW, req)
 	}()
 
 	var got map[string]any
 	sc := bufio.NewScanner(stdoutR)
 	for sc.Scan() {
 		var m map[string]any
-		if err := json.Unmarshal(sc.Bytes(), &m); err == nil && m["id"] != nil {
-			got = m
-			break
+		if err := json.Unmarshal(sc.Bytes(), &m); err == nil {
+			if idVal, ok := m["id"]; ok && idVal != nil {
+				got = m
+				break
+			}
 		}
 	}
 	if got == nil {
 		t.Fatal("no response received")
 	}
-	if got["error"] != nil {
-		t.Fatalf("unexpected error: %v", got["error"])
+	if errVal, ok := got["error"]; ok && errVal != nil {
+		t.Fatalf("unexpected error: %v", errVal)
 	}
-	res, ok := got["result"].(map[string]any)
+	resRaw := testMapValue(t, got, "result")
+	res, ok := resRaw.(map[string]any)
 	if !ok {
-		t.Fatalf("result = %#v", got["result"])
+		t.Fatalf("result = %#v", resRaw)
 	}
-	if msgs, _ := res["messages"].([]any); len(msgs) != 0 {
+	msgsRaw, msgsOK := res["messages"]
+	msgs, ok := msgsRaw.([]any)
+	if msgsOK && ok && len(msgs) != 0 {
 		t.Errorf("messages = %v, want empty list", msgs)
 	}
 }

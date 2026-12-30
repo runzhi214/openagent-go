@@ -156,6 +156,12 @@ For query_cloud and specify_resources: use the load_skill tool to load the relev
 ## Output contract
 Return ONLY valid JSON as specified by each tool's instructions. Do not wrap in markdown fences. Do not add conversational text outside the JSON. The server parses your output programmatically — any non-JSON text will cause a parse failure.`
 
+func removeAllBestEffort(dir string) {
+	if err := os.RemoveAll(dir); err != nil {
+		slog.Debug("agent: remove dir failed", "dir", dir, "error", err)
+	}
+}
+
 // ProposeArchitecture analyzes a deployment request and recommends a cloud
 // architecture (step 1 of the 6-step deployment flow). It does NOT write .tf
 // files or browse reference examples — it only looks at the service category
@@ -216,7 +222,7 @@ Return JSON:
 	for attempt := 0; attempt < 3; attempt++ {
 		result, err = rt.Run(ctx, session, msg)
 		if err != nil {
-			_ = os.RemoveAll(dir)
+			removeAllBestEffort(dir)
 			return "", fmt.Errorf("propose_architecture: LLM run (attempt %d): %w", attempt+1, err)
 		}
 		if hasJSONObject(result.FinalOutput) {
@@ -226,13 +232,13 @@ Return JSON:
 		msg = nudgeMessage("Your previous response was empty or not valid JSON. Output the JSON result as specified in the system prompt.")
 	}
 	if err != nil {
-		_ = os.RemoveAll(dir)
+		removeAllBestEffort(dir)
 		return "", fmt.Errorf("propose_architecture: LLM run: %w", err)
 	}
 
 	raw := extractJSON(result.FinalOutput)
 	if raw == "" {
-		_ = os.RemoveAll(dir)
+		removeAllBestEffort(dir)
 		return "", fmt.Errorf("propose_architecture: LLM returned empty output after 3 attempts (last FinalOutput=%q)", result.FinalOutput)
 	}
 
@@ -244,7 +250,7 @@ Return JSON:
 		Dag          Dag      `json:"dag"`
 	}
 	if err := json.Unmarshal([]byte(raw), &arch); err != nil {
-		_ = os.RemoveAll(dir)
+		removeAllBestEffort(dir)
 		return marshalResult(planResult{
 			Status: "need_input",
 			Questions: []string{
@@ -255,7 +261,7 @@ Return JSON:
 
 	// Information incomplete — ask the client for clarification.
 	if len(arch.Questions) > 0 {
-		_ = os.RemoveAll(dir)
+		removeAllBestEffort(dir)
 		return marshalResult(planResult{
 			Status:    "need_input",
 			Questions: arch.Questions,
@@ -272,7 +278,7 @@ Return JSON:
 	// node, but the provider block and pricing queries need the top-level region.
 	arch.Dag.Region = regionFromEnv(p.cloud.Env())
 	if err := validateDag(&arch.Dag); err != nil {
-		_ = os.RemoveAll(dir)
+		removeAllBestEffort(dir)
 		return marshalResult(planResult{
 			Status: "need_input",
 			Questions: []string{
@@ -281,7 +287,7 @@ Return JSON:
 		})
 	}
 	if err := saveDag(dir, &arch.Dag); err != nil {
-		_ = os.RemoveAll(dir)
+		removeAllBestEffort(dir)
 		return "", fmt.Errorf("propose_architecture: save dag: %w", err)
 	}
 
@@ -714,8 +720,15 @@ func (p *Planner) UpdateDeployment(ctx context.Context, deploymentID string, ans
 // directory. The LLM is told a path relative to workDir so read/grep/ls
 // resolve correctly and we don't leak the server's absolute path.
 func retryMessage(request, command string, planErr error, workDir, dir string) openagent.Message {
-	tfFiles, _ := readTFFiles(dir)
-	relDir, _ := filepath.Rel(workDir, dir)
+	tfFiles, err := readTFFiles(dir)
+	if err != nil {
+		slog.Warn("retryMessage: readTFFiles failed", "dir", dir, "error", err)
+		tfFiles = ""
+	}
+	relDir, err := filepath.Rel(workDir, dir)
+	if err != nil {
+		relDir = dir
+	}
 	note := ""
 	if command == "terraform plan" {
 		note = "\n\nNote: terraform init already succeeded — the provider is installed and working. " +
@@ -918,7 +931,10 @@ Return JSON:
 	// user message = dynamic content (error + .tf file path + .tf files)
 	// Include the deployment directory path (relative to workDir) so the
 	// LLM can use read/grep/ls to inspect the .tf files itself.
-	relDir, _ := filepath.Rel(p.workDir, dir)
+	relDir, err := filepath.Rel(p.workDir, dir)
+	if err != nil {
+		relDir = dir
+	}
 	userMsg := fmt.Sprintf("A deployment on %s failed with this error:\n\n%s\n\n"+
 		"The terraform files are in directory: %s\n\n%s\n\n"+
 		"You can use read/grep/ls with the path above to inspect the files. "+
@@ -1228,7 +1244,9 @@ func deploymentID(deploymentsDir string) (string, string, error) {
 		name := entry.Name()
 		if strings.HasPrefix(name, "d-") {
 			var num int
-			_, _ = fmt.Sscanf(name, "d-%d", &num)
+			if _, err := fmt.Sscanf(name, "d-%d", &num); err != nil {
+				continue
+			}
 			if num > maxNum {
 				maxNum = num
 			}

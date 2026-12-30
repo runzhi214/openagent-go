@@ -37,9 +37,9 @@ func TestParseBpeRanks(t *testing.T) {
 	}
 }
 
-func TestEmbeddedBpeLoaderKnownURLs(t *testing.T) {
+func TestEmbeddedBpeLoaderKnownFiles(t *testing.T) {
 	l := &embeddedBpeLoader{}
-	for _, url := range []string{urlCl100k, urlO200k} {
+	for _, url := range []string{"cl100k_base.tiktoken", "o200k_base.tiktoken"} {
 		ranks, err := l.LoadTiktokenBpe(url)
 		if err != nil {
 			t.Fatalf("LoadTiktokenBpe(%s): %v", url, err)
@@ -52,7 +52,7 @@ func TestEmbeddedBpeLoaderKnownURLs(t *testing.T) {
 
 func TestEmbeddedBpeLoaderUnknownURL(t *testing.T) {
 	l := &embeddedBpeLoader{}
-	_, err := l.LoadTiktokenBpe("https://example.com/unknown.tiktoken")
+	_, err := l.LoadTiktokenBpe("unknown.tiktoken")
 	if err == nil {
 		t.Fatal("expected error for unknown URL, got nil")
 	}

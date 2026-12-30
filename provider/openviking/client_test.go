@@ -2,7 +2,6 @@ package openviking
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -130,7 +129,7 @@ func newSweepMockServer(sessions map[string]*sweepSession) *sweepMockServer {
 		for sid := range s.sessions {
 			listing = append(listing, map[string]any{"session_id": sid})
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok", "result": listing})
+		testEncodeJSON(w, map[string]any{"status": "ok", "result": listing})
 	})
 
 	mux.HandleFunc("/api/v1/sessions/", func(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +156,7 @@ func newSweepMockServer(sessions map[string]*sweepSession) *sweepMockServer {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{
 					"session_id":      sid,
@@ -178,7 +177,7 @@ func newSweepMockServer(sessions map[string]*sweepSession) *sweepMockServer {
 			// keep_recent_count=0 archives everything
 			sess.messageCount = 0
 			sess.lastCommitAt = time.Now().UTC().Format(time.RFC3339)
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{"session_id": sid, "task_id": "task-" + sid, "archived": true},
 			})
@@ -269,8 +268,8 @@ func TestCommitResponse_TaskIDLoggedShape(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/sessions/openagent-x/commit", func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &gotBody)
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		testMustUnmarshal(t, raw, &gotBody)
+		testEncodeJSON(w, map[string]any{
 			"status": "ok",
 			"result": map[string]any{
 				"session_id": "openagent-x",
@@ -293,8 +292,8 @@ func TestCommitResponse_TaskIDLoggedShape(t *testing.T) {
 	if !archived {
 		t.Error("archived = false, want true")
 	}
-	if gotBody["keep_recent_count"] != float64(0) {
-		t.Errorf("keep_recent_count = %v, want 0", gotBody["keep_recent_count"])
+	if keep := testMapValue(t, gotBody, "keep_recent_count"); keep != float64(0) {
+		t.Errorf("keep_recent_count = %v, want 0", keep)
 	}
 	if len(gotBody) != 1 {
 		t.Errorf("commit body has extra fields: %v", gotBody)
@@ -322,7 +321,14 @@ func TestRemember_SessionReuseUsesUserRole(t *testing.T) {
 	if len(srv.addMsgBodies) != 1 {
 		t.Fatalf("add_message count = %d, want 1", len(srv.addMsgBodies))
 	}
-	msg := srv.addMsgBodies[0]["messages"].([]any)[0].(map[string]any)
+	msgs, ok := srv.addMsgBodies[0]["messages"].([]any)
+	if !ok || len(msgs) == 0 {
+		t.Fatalf("messages is %T, want non-empty []any", srv.addMsgBodies[0]["messages"])
+	}
+	msg, ok := msgs[0].(map[string]any)
+	if !ok {
+		t.Fatalf("messages[0] is %T, want map[string]any", msgs[0])
+	}
 	if msg["role"] != "user" {
 		t.Errorf("role = %v, want user", msg["role"])
 	}

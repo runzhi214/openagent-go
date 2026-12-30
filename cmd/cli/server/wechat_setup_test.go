@@ -26,7 +26,7 @@ func TestSaveWechatToSettingsPreservesOtherFields(t *testing.T) {
 		"unknown_future_field": map[string]any{"keep": "me"},
 		"channels":             map[string]any{"feishu": map[string]string{"app_id": "cli_old"}},
 	}
-	data, _ := json.MarshalIndent(existing, "", "  ")
+	data := testMustJSONIndent(t, existing, "", "  ")
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -45,18 +45,20 @@ func TestSaveWechatToSettingsPreservesOtherFields(t *testing.T) {
 		t.Fatalf("settings not valid JSON: %v", err)
 	}
 	var unknown map[string]string
-	if err := json.Unmarshal(got["unknown_future_field"], &unknown); err != nil {
-		t.Fatalf("unknown field mangled: %s (%v)", got["unknown_future_field"], err)
+	unknownRaw := testMapValue(t, got, "unknown_future_field")
+	if err := json.Unmarshal(unknownRaw, &unknown); err != nil {
+		t.Fatalf("unknown field mangled: %s (%v)", unknownRaw, err)
 	}
-	if unknown["keep"] != "me" {
+	if keep := testMapValue(t, unknown, "keep"); keep != "me" {
 		t.Fatalf("unknown field content lost: %+v", unknown)
 	}
-	if !json.Valid(got["provider"]) {
-		t.Fatalf("provider field mangled: %s", got["provider"])
+	providerRaw := testMapValue(t, got, "provider")
+	if !json.Valid(providerRaw) {
+		t.Fatalf("provider field mangled: %s", providerRaw)
 	}
 	// channels.feishu preserved, channels.wechat added.
 	var channels map[string]json.RawMessage
-	if err := json.Unmarshal(got["channels"], &channels); err != nil {
+	if err := json.Unmarshal(testMapValue(t, got, "channels"), &channels); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := channels["feishu"]; !ok {
@@ -68,7 +70,7 @@ func TestSaveWechatToSettingsPreservesOtherFields(t *testing.T) {
 		AccountID string `json:"account_id"`
 		UserID    string `json:"user_id"`
 	}
-	if err := json.Unmarshal(channels["wechat"], &wx); err != nil {
+	if err := json.Unmarshal(testMapValue(t, channels, "wechat"), &wx); err != nil {
 		t.Fatalf("channels.wechat invalid: %v", err)
 	}
 	if wx.Token != "tok-new" || wx.BaseURL != "https://ilinkai.example" || wx.AccountID != "bot-new" || wx.UserID != "user-new" {
@@ -112,7 +114,7 @@ func TestClearWechatCredentialsPreservesOtherFields(t *testing.T) {
 			"feishu": map[string]string{"app_id": "cli_old"},
 		},
 	}
-	data, _ := json.MarshalIndent(existing, "", "  ")
+	data := testMustJSONIndent(t, existing, "", "  ")
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +139,7 @@ func TestClearWechatCredentialsPreservesOtherFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	var channels map[string]json.RawMessage
-	if err := json.Unmarshal(got["channels"], &channels); err != nil {
+	if err := json.Unmarshal(testMapValue(t, got, "channels"), &channels); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := channels["wechat"]; ok {
@@ -146,7 +148,7 @@ func TestClearWechatCredentialsPreservesOtherFields(t *testing.T) {
 	if _, ok := channels["feishu"]; !ok {
 		t.Fatal("channels.feishu lost")
 	}
-	if !json.Valid(got["provider"]) {
+	if !json.Valid(testMapValue(t, got, "provider")) {
 		t.Fatal("provider mangled")
 	}
 }
@@ -347,12 +349,18 @@ func TestEnsureChannelMeta(t *testing.T) {
 	// Second call must not overwrite (idempotent) — even with a new
 	// message.
 	ensureChannelMeta(store, "wechat_user1", "wechat", "第二条消息")
-	list, _ := store.List(context.Background())
+	list, err := store.List(context.Background())
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
 	if len(list) != 1 {
 		t.Fatalf("session duplicated: %d", len(list))
 	}
 	// Title stays the FIRST message (idempotent, like ACP).
-	info, _ = store.Get(context.Background(), "wechat_user1")
+	info, err = store.Get(context.Background(), "wechat_user1")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
 	if info.Title != "第一条消息" {
 		t.Fatalf("title overwritten: %q", info.Title)
 	}

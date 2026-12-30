@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
 
@@ -25,19 +26,14 @@ var cl100kBaseData []byte
 //go:embed data/o200k_base.tiktoken
 var o200kBaseData []byte
 
-const (
-	urlCl100k = "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
-	urlO200k  = "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
-)
-
 type embeddedBpeLoader struct{}
 
 func (l *embeddedBpeLoader) LoadTiktokenBpe(blobpath string) (map[string]int, error) {
 	var data []byte
-	switch blobpath {
-	case urlCl100k:
+	switch path.Base(blobpath) {
+	case "cl100k_base.tiktoken":
 		data = cl100kBaseData
-	case urlO200k:
+	case "o200k_base.tiktoken":
 		data = o200kBaseData
 	default:
 		return nil, fmt.Errorf("no embedded BPE file for %s", blobpath)

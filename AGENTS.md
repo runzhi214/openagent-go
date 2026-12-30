@@ -22,8 +22,7 @@ Agent-facing notes for working in this repository.
 
 - `./openagent` at the repo root is a gitignored build artifact; `tmp/` is
   unversioned local scratch (TUI feature/pitfall notes — not a source of
-  truth). `third_party/` holds vendored runtime deps (embedder models,
-  onnxruntime).
+  truth).
 - Config dir is `~/.<version.Name>/settings.json` (default
   `~/.openagent`) — a branded build (`OPENAGENT_BINARY_NAME=myagent`)
   reads `~/.myagent/` instead. `OPENAGENT_CLI_CONFIG` overrides the

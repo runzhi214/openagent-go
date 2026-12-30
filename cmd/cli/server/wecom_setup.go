@@ -108,16 +108,18 @@ func loadWecomQR() (url, imgBase64 string, expiresAt int64) {
 		imgBase64 = string(b)
 	}
 	if b, err := os.ReadFile(expiresAtPath); err == nil {
-		expiresAt, _ = strconv.ParseInt(string(b), 10, 64)
+		if v, parseErr := strconv.ParseInt(string(b), 10, 64); parseErr == nil {
+			expiresAt = v
+		}
 	}
 	return url, imgBase64, expiresAt
 }
 
 func clearWecomQR() {
 	urlPath, imgPath, expiresAtPath := wecomQRPath()
-	os.Remove(urlPath)
-	os.Remove(imgPath)
-	os.Remove(expiresAtPath)
+	removeFileQuietly(urlPath)
+	removeFileQuietly(imgPath)
+	removeFileQuietly(expiresAtPath)
 }
 
 // ── Settings ──
@@ -164,7 +166,11 @@ func clearWecomFromSettings() error {
 		if len(channels) == 0 {
 			delete(raw, "channels")
 		} else {
-			raw["channels"], _ = json.Marshal(channels)
+			encoded, err := json.Marshal(channels)
+			if err != nil {
+				return fmt.Errorf("marshal channels: %w", err)
+			}
+			raw["channels"] = encoded
 		}
 		return nil
 	})

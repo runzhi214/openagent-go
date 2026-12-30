@@ -98,7 +98,9 @@ type JobManager struct {
 // orphaned running jobs (left behind by a process crash mid-job) are marked
 // failed so clients learn to retry instead of polling forever.
 func NewJobManager(jobsDir string) *JobManager {
-	_ = os.MkdirAll(jobsDir, 0o700)
+	if err := os.MkdirAll(jobsDir, 0o700); err != nil {
+		slog.Debug("NewJobManager: create jobs dir failed", "dir", jobsDir, "error", err)
+	}
 	m := &JobManager{
 		jobsDir: jobsDir,
 		running: make(map[string]*runningJob),
@@ -159,7 +161,9 @@ func (m *JobManager) cleanupStale() {
 		}
 		info, err := e.Info()
 		if err == nil && info.ModTime().Before(cutoff) {
-			_ = os.Remove(filepath.Join(m.jobsDir, e.Name()))
+			if err := os.Remove(filepath.Join(m.jobsDir, e.Name())); err != nil {
+				slog.Debug("cleanupStale: remove job file failed", "file", e.Name(), "error", err)
+			}
 		}
 	}
 }

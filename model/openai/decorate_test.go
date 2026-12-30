@@ -190,7 +190,7 @@ func TestChatCompletionStream_429MessageReplaced(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "2")
 		w.WriteHeader(http.StatusTooManyRequests)
-		w.Write([]byte(`{"error":{"code":"too_many_limits","message":"Too Many Limits"}}`))
+		testWriteBytes(w, []byte(`{"error":{"code":"too_many_limits","message":"Too Many Limits"}}`))
 	}))
 	defer srv.Close()
 
@@ -223,8 +223,8 @@ func TestChatCompletionStream_429MessageReplaced(t *testing.T) {
 func TestChatCompletionStream_SuccessNoDecoration(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
-		w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n"))
-		w.Write([]byte("data: [DONE]\n\n"))
+		testWriteBytes(w, []byte("data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n"))
+		testWriteBytes(w, []byte("data: [DONE]\n\n"))
 	}))
 	defer srv.Close()
 

@@ -84,7 +84,7 @@ func TestDefaultResultPolicy_UsesSessionModelContextWindow(t *testing.T) {
 	if res2.Truncated || res2.FileRef != "" || res2.Content != smallRes {
 		t.Fatalf("small result was truncated: %+v", res2)
 	}
-	matches2, _ := filepath.Glob(filepath.Join(sessDir, "*.txt"))
+	matches2 := testMustGlob(t, filepath.Join(sessDir, "*.txt"))
 	if len(matches2) != 1 {
 		t.Fatalf("small result should not have been saved; file count = %d", len(matches2))
 	}
@@ -232,7 +232,7 @@ func TestDefaultResultPolicy_ArtifactReadInPlaceTruncated(t *testing.T) {
 
 	// Helper: build metadata as the runtime call site would.
 	toolMeta := func(tool, path string) map[string]any {
-		args, _ := json.Marshal(map[string]string{"path": path})
+		args := testMustJSON(t, map[string]string{"path": path})
 		return map[string]any{
 			"tool_name": tool,
 			"tool_args": json.RawMessage(args),
@@ -283,7 +283,7 @@ func TestDefaultResultPolicy_ArtifactReadInPlaceTruncated(t *testing.T) {
 	}
 
 	// grep with empty path (defaults to workspace) → truncates normally.
-	emptyArgs, _ := json.Marshal(map[string]string{})
+	emptyArgs := testMustJSON(t, map[string]string{})
 	res4 := policy.Apply(ctx, sess, &ToolResult{Content: bigRes, Metadata: map[string]any{
 		"tool_name": "grep",
 		"tool_args": json.RawMessage(emptyArgs),
@@ -303,7 +303,7 @@ func TestDefaultResultPolicy_ArtifactReadInPlaceTruncated(t *testing.T) {
 
 	// read with a relative path that resolves under ArtifactRoot → guard
 	// catches it via filepath.Abs and truncates in place.
-	cwd, _ := os.Getwd()
+	cwd := testMustGetwd(t)
 	relPath, err := filepath.Rel(cwd, artifactPath)
 	if err != nil {
 		t.Fatalf("filepath.Rel: %v", err)
@@ -456,7 +456,7 @@ func TestDefaultResultPolicy_ArtifactReadPaginationNoOffByOne(t *testing.T) {
 		}
 		pageContent += strings.Join(fileLines[startLine-1:], "\n")
 
-		args, _ := json.Marshal(map[string]any{"path": artifactPath, "line": startLine})
+		args := testMustJSON(t, map[string]any{"path": artifactPath, "line": startLine})
 		res := policy.Apply(ctx, sess, &ToolResult{
 			Content: pageContent,
 			Metadata: map[string]any{
@@ -552,7 +552,7 @@ func TestDefaultResultPolicy_ArtifactReadBytesSemantics(t *testing.T) {
 	res1 := policy.Apply(ctx, sess, &ToolResult{Content: bigRes})
 	artifactPath := res1.FileRef
 
-	args, _ := json.Marshal(map[string]string{"path": artifactPath})
+	args := testMustJSON(t, map[string]string{"path": artifactPath})
 	res2 := policy.Apply(ctx, sess, &ToolResult{
 		Content: bigRes,
 		Metadata: map[string]any{

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 
@@ -267,7 +268,9 @@ func (t *Team) RemoveAgent(name string) {
 
 	// Clean up external resources outside the lock to avoid deadlock.
 	if c, ok := entry.runner.(Closer); ok {
-		c.Close()
+		if err := c.Close(); err != nil {
+			slog.Debug("team: close removed agent runner failed", "agent", name, "error", err)
+		}
 	}
 }
 

@@ -101,7 +101,7 @@ func TestToIncomingMediaDownload(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		_, _ = w.Write(ciphertext)
+		testWriteBytes(w, ciphertext)
 	}))
 	defer cdnSrv.Close()
 	// The channel builds download URLs from protocol.CDNBaseURL — reroute

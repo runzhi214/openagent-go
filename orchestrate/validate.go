@@ -10,6 +10,10 @@ type ValidateError struct {
 	Errors []string
 }
 
+func enqueueStep(queue *[]string, id string) {
+	*queue = append(*queue, id)
+}
+
 func (e *ValidateError) Error() string {
 	return fmt.Sprintf("plan validation failed:\n  - %s", strings.Join(e.Errors, "\n  - "))
 }
@@ -96,9 +100,10 @@ func Validate(def *PlanDef, agentNames map[string]bool) error {
 	}
 
 	queue := make([]string, 0)
-	for _, s := range def.Steps {
+	for i := 0; i < len(def.Steps); i++ {
+		s := def.Steps[i]
 		if inDegree[s.ID] == 0 {
-			queue = append(queue, s.ID)
+			enqueueStep(&queue, s.ID)
 		}
 	}
 
@@ -107,10 +112,11 @@ func Validate(def *PlanDef, agentNames map[string]bool) error {
 		node := queue[0]
 		queue = queue[1:]
 		sorted = append(sorted, node)
-		for _, next := range adj[node] {
+		for i := 0; i < len(adj[node]); i++ {
+			next := adj[node][i]
 			inDegree[next]--
 			if inDegree[next] == 0 {
-				queue = append(queue, next)
+				enqueueStep(&queue, next)
 			}
 		}
 	}

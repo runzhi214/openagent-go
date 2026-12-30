@@ -270,7 +270,7 @@ func isProviderFile(path string) bool {
 
 // simulatedPlan scans workDir for .tf files and returns a mock plan.
 func (c *Client) simulatedPlan() *Plan {
-	files, _ := filepath.Glob(filepath.Join(c.workDir, "*.tf"))
+	files := globTerraformFiles(c.workDir)
 
 	var changes []ResourceChange
 	for _, f := range files {
@@ -304,7 +304,7 @@ func (c *Client) simulatedApply() *ApplyResult {
 // simulatedResourceAddresses scans workDir for .tf files and returns
 // their names as resource addresses. Used by dry-run simulations.
 func (c *Client) simulatedResourceAddresses() []string {
-	files, _ := filepath.Glob(filepath.Join(c.workDir, "*.tf"))
+	files := globTerraformFiles(c.workDir)
 
 	var resources []string
 	for _, f := range files {
@@ -319,7 +319,7 @@ func (c *Client) simulatedResourceAddresses() []string {
 // simulatedDestroyPlan scans workDir for .tf files and returns a mock
 // destroy plan where every resource is marked for deletion.
 func (c *Client) simulatedDestroyPlan() *Plan {
-	files, _ := filepath.Glob(filepath.Join(c.workDir, "*.tf"))
+	files := globTerraformFiles(c.workDir)
 
 	var changes []ResourceChange
 	for _, f := range files {

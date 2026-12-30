@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,7 +49,10 @@ type ReadFile struct {
 }
 
 func NewReadFile(workDir string) *ReadFile {
-	abs, _ := filepath.Abs(workDir)
+	abs, err := filepath.Abs(workDir)
+	if err != nil {
+		abs = workDir
+	}
 	return &ReadFile{workDir: abs}
 }
 
@@ -92,13 +96,18 @@ func (t *ReadFile) Execute(ctx context.Context, args json.RawMessage) *openagent
 
 	// Binary detection: peek first 512 bytes for null bytes.
 	peek := make([]byte, 512)
-	n, _ := file.Read(peek)
+	n, readErr := file.Read(peek)
+	if readErr != nil && !errors.Is(readErr, io.EOF) {
+		return openagent.ErrorResult(fmt.Errorf("read: %w", readErr), false, "")
+	}
 	if n > 0 && isBinary(peek[:n]) {
 		return &openagent.ToolResult{Content: fmt.Sprintf("[binary file: %s, %d bytes, type: %s]",
 			params.Path, info.Size(), detectType(peek[:n]))}
 	}
 	// Rewind to beginning.
-	file.Seek(0, 0)
+	if _, err := file.Seek(0, 0); err != nil {
+		return openagent.ErrorResult(fmt.Errorf("read: seek: %w", err), false, "")
+	}
 
 	var (
 		out       strings.Builder
@@ -176,7 +185,10 @@ type WriteFile struct {
 }
 
 func NewWriteFile(workDir string) *WriteFile {
-	abs, _ := filepath.Abs(workDir)
+	abs, err := filepath.Abs(workDir)
+	if err != nil {
+		abs = workDir
+	}
 	return &WriteFile{workDir: abs}
 }
 
@@ -222,9 +234,12 @@ func (t *WriteFile) Execute(ctx context.Context, args json.RawMessage) *openagen
 			return openagent.ErrorResult(fmt.Errorf("write (append): %w", err), false, "")
 		}
 		n, writeErr := f.WriteString(params.Content)
-		f.Close()
+		closeErr := f.Close()
 		if writeErr != nil {
 			return openagent.ErrorResult(fmt.Errorf("write (append): %w", writeErr), false, "")
+		}
+		if closeErr != nil {
+			return openagent.ErrorResult(fmt.Errorf("write (append): %w", closeErr), false, "")
 		}
 		wroteBytes = n
 	} else {
@@ -234,9 +249,9 @@ func (t *WriteFile) Execute(ctx context.Context, args json.RawMessage) *openagen
 		wroteBytes = len(params.Content)
 	}
 
-	info, _ := os.Stat(abs)
+	info, statErr := os.Stat(abs)
 	size := int64(0)
-	if info != nil {
+	if statErr == nil && info != nil {
 		size = info.Size()
 	}
 	// Report two facts the model can act on: how many lines the written
@@ -278,7 +293,10 @@ type ListDir struct {
 }
 
 func NewListDir(workDir string) *ListDir {
-	abs, _ := filepath.Abs(workDir)
+	abs, err := filepath.Abs(workDir)
+	if err != nil {
+		abs = workDir
+	}
 	return &ListDir{workDir: abs}
 }
 
@@ -359,7 +377,10 @@ type EditFile struct {
 }
 
 func NewEditFile(workDir string) *EditFile {
-	abs, _ := filepath.Abs(workDir)
+	abs, err := filepath.Abs(workDir)
+	if err != nil {
+		abs = workDir
+	}
 	return &EditFile{workDir: abs}
 }
 

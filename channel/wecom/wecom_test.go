@@ -23,14 +23,14 @@ func TestQRFlow(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.Contains(r.URL.Path, "generate"):
-			json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"scode": "sc-1", "auth_url": "https://auth.example/x"}})
+			testEncodeJSON(w, map[string]any{"data": map[string]any{"scode": "sc-1", "auth_url": "https://auth.example/x"}})
 		case strings.Contains(r.URL.Path, "query_result"):
 			polls++
 			if polls < 2 {
-				json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"status": "waiting"}})
+				testEncodeJSON(w, map[string]any{"data": map[string]any{"status": "waiting"}})
 				return
 			}
-			json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{
+			testEncodeJSON(w, map[string]any{"data": map[string]any{
 				"status":   "success",
 				"bot_info": map[string]any{"botid": "bot-1", "secret": "sec-1"},
 			}})
@@ -72,7 +72,7 @@ func TestPollQRResultCancels(t *testing.T) {
 	oldQuery := qrQueryURL
 	defer func() { qrQueryURL = oldQuery }()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"status": "waiting"}})
+		testEncodeJSON(w, map[string]any{"data": map[string]any{"status": "waiting"}})
 	}))
 	defer srv.Close()
 	qrQueryURL = srv.URL + "/query_result"
@@ -174,7 +174,7 @@ func TestFrameEncoding(t *testing.T) {
 	// Subscribe frame shape.
 	sub := Frame{Cmd: cmdSubscribe, Headers: FrameHeaders{ReqID: "r1"},
 		Body: mustJSON(SubscribeBody{BotID: "b", Secret: "s"})}
-	raw, _ := json.Marshal(sub)
+	raw := testMustJSON(t, sub)
 	var parsed struct {
 		Cmd     string `json:"cmd"`
 		Headers struct {
@@ -195,7 +195,7 @@ func TestFrameEncoding(t *testing.T) {
 	// Stream reply frame shape (the streaming contract: stream.id + finish).
 	rep := Frame{Cmd: cmdRespondMsg, Headers: FrameHeaders{ReqID: "r2"},
 		Body: mustJSON(StreamReplyBody{MsgType: "stream", Stream: StreamItem{ID: "s1", Finish: false, Content: "hi"}})}
-	raw, _ = json.Marshal(rep)
+	raw = testMustJSON(t, rep)
 	var repParsed struct {
 		Cmd     string `json:"cmd"`
 		Headers struct {

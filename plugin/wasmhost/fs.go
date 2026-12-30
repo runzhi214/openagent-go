@@ -1,7 +1,7 @@
 package wasmhost
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"encoding/hex"
 	"os"
 	"path/filepath"
@@ -32,15 +32,15 @@ func (osFS) ReadDir(path string) ([]os.DirEntry, error) {
 	return os.ReadDir(path)
 }
 
-func (osFS) FileMD5(path string) (string, error) {
+func (osFS) FileSHA256(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	sum := md5.Sum(data)
+	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func (osFS) DirectoryMD5(path string) (string, error) {
-	return skillfs.FolderMD5(path, filepath.Base(path))
+func (osFS) DirectorySHA256(path string) (string, error) {
+	return skillfs.FolderSHA256(path, filepath.Base(path))
 }

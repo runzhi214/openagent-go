@@ -33,7 +33,11 @@ func main() {
 		WithContextWindow(128_000)
 
 	// Skill provider: skills directory is next to the binary
-	skillRoot, _ := filepath.Abs("examples/skill/skills")
+	skillRoot, err := filepath.Abs("examples/skill/skills")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "resolve skill root: %v\n", err)
+		os.Exit(1)
+	}
 	loader := skill.NewFSBridge(fs.New(skillRoot))
 
 	cfg := agent.New("skill-demo",

@@ -38,8 +38,10 @@ func (t *listTool) Execute(_ context.Context, _ json.RawMessage) *openagent.Tool
 	if len(agents) == 0 {
 		return &openagent.ToolResult{Content: "No live sub-agents in this session."}
 	}
-	var b []byte
-	b, _ = json.MarshalIndent(agents, "", "  ")
+	b, err := json.MarshalIndent(agents, "", "  ")
+	if err != nil {
+		return openagent.ErrorResult(fmt.Errorf("sub_agent_list: marshal: %w", err), false, "")
+	}
 	running := 0
 	for _, a := range agents {
 		if a.Running {

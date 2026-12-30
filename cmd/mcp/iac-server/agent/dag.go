@@ -156,9 +156,10 @@ func validateDag(dag *Dag) error {
 		}
 	}
 	queue := []string{}
-	for _, n := range dag.Nodes {
+	for i := 0; i < len(dag.Nodes); i++ {
+		n := dag.Nodes[i]
 		if indeg[n.ID] == 0 {
-			queue = append(queue, n.ID)
+			enqueueID(&queue, n.ID)
 		}
 	}
 	visited := 0
@@ -166,11 +167,12 @@ func validateDag(dag *Dag) error {
 		id := queue[0]
 		queue = queue[1:]
 		visited++
-		for _, n := range dag.Nodes {
+		for i := 0; i < len(dag.Nodes); i++ {
+			n := dag.Nodes[i]
 			if contains(n.DependsOn, id) {
 				indeg[n.ID]--
 				if indeg[n.ID] == 0 {
-					queue = append(queue, n.ID)
+					enqueueID(&queue, n.ID)
 				}
 			}
 		}
@@ -179,6 +181,10 @@ func validateDag(dag *Dag) error {
 		return fmt.Errorf("dag.json contains a dependency cycle")
 	}
 	return nil
+}
+
+func enqueueID(queue *[]string, id string) {
+	*queue = append(*queue, id)
 }
 
 func contains(list []string, s string) bool {
@@ -256,7 +262,9 @@ func atomicWrite(path string, data []byte) error {
 		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+		if rmErr := os.Remove(tmp); rmErr != nil && !os.IsNotExist(rmErr) {
+			return fmt.Errorf("rename %s: %w (cleanup tmp: %v)", filepath.Base(path), err, rmErr)
+		}
 		return fmt.Errorf("rename %s: %w", filepath.Base(path), err)
 	}
 	return nil

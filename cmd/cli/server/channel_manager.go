@@ -377,7 +377,11 @@ func (m *FeishuManager) ClearCredentials() error {
 		if len(channels) == 0 {
 			delete(raw, "channels") // no channels left — drop the key
 		} else {
-			raw["channels"], _ = json.Marshal(channels)
+			encoded, err := json.Marshal(channels)
+			if err != nil {
+				return fmt.Errorf("feishu: marshal channels: %w", err)
+			}
+			raw["channels"] = encoded
 		}
 		return nil
 	})

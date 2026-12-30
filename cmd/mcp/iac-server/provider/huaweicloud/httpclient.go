@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -268,7 +269,9 @@ func (t *HTTPRequest) Execute(ctx context.Context, args json.RawMessage) *openag
 		result["body"] = parseBody(respBody)
 	} else {
 		dir := filepath.Join(opentool.ArtifactRoot(), "iac-server")
-		_ = os.MkdirAll(dir, 0o700)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			slog.Debug("http_request: create artifact dir failed", "dir", dir, "error", err)
+		}
 		name := fmt.Sprintf("http_%d.json", time.Now().UnixNano())
 		path := filepath.Join(dir, name)
 		formatted, err := json.MarshalIndent(parseBody(respBody), "", "  ")
@@ -318,7 +321,7 @@ func parseBody(b []byte) any {
 // defaults to GET.
 type HwParams struct {
 	Method  string            `json:"method,omitempty" jsonschema:"description=HTTP method (default: GET)"`
-	URL     string            `json:"url" jsonschema:"description=Full URL, e.g. https://bss.myhuaweicloud.com/v2/bills/ratings/on-demand-resources"`
+	URL     string            `json:"url" jsonschema:"description=Full URL, e.g. https://<hwcloud-endpoint>/v2/bills/ratings/on-demand-resources"`
 	Headers map[string]string `json:"headers,omitempty" jsonschema:"description=Optional extra headers (e.g. Content-Type). Do NOT pass Authorization or x-sdk-date — they are auto-signed."`
 	Body    string            `json:"body,omitempty" jsonschema:"description=Optional request body (e.g. JSON string for POST requests)"`
 	Timeout int               `json:"timeout,omitempty" jsonschema:"description=Request timeout in seconds (default: 30, min: 1, max: 120)"`
@@ -335,6 +338,24 @@ func scrubURLError(err error) error {
 		return urlErr
 	}
 	return fmt.Errorf("http_request: %w", err)
+}
+
+// huaweiCloudHostSuffixesCSV is injected at build time via -ldflags -X (see
+// build.sh) so the credential-safety host allowlist stays out of source.
+var huaweiCloudHostSuffixesCSV string
+
+func huaweiCloudHostSuffixes() []string {
+	if huaweiCloudHostSuffixesCSV == "" {
+		return nil
+	}
+	parts := strings.Split(huaweiCloudHostSuffixesCSV, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // isHuaweiCloudHost reports whether host is a HuaweiCloud API endpoint.
@@ -354,12 +375,7 @@ func isHuaweiCloudHost(host string) bool {
 	// dot suffix (not exact, not bare HasSuffix on the unsuffixed host) so
 	// subdomains are allowed (bss.myhuaweicloud.com, ecs.cn-east-3.myhuaweicloud.com)
 	// but prefix-confusers are not (evilmyhuaweicloud.com).
-	suffixes := []string{
-		".myhuaweicloud.com",
-		".myhuaweicloud.cn",
-		".myhuaweicloud.eu",
-	}
-	for _, sfx := range suffixes {
+	for _, sfx := range huaweiCloudHostSuffixes() {
 		if strings.HasSuffix(host, sfx) {
 			return true
 		}

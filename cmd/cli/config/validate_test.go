@@ -50,7 +50,7 @@ func TestValidateMissingFile(t *testing.T) {
 func TestValidateUnsetVarWarning(t *testing.T) {
 	// ${MISSING_VAR} with no default → empty value, warning reported.
 	// The config still parses (empty string is valid for a string field).
-	os.Unsetenv("MISSING_VAR_X")
+	testMustUnsetenv(t, "MISSING_VAR_X")
 	writeSettings(t, `{"provider":{"openai":{"api_key":"${MISSING_VAR_X}"}}}`)
 	report, err := ValidateSettings()
 	if err != nil {
@@ -68,7 +68,7 @@ func TestValidateUnsetVarWarning(t *testing.T) {
 }
 
 func TestValidateUnsetVarWithDefaultNoWarning(t *testing.T) {
-	os.Unsetenv("UNSET_WITH_DEFAULT")
+	testMustUnsetenv(t, "UNSET_WITH_DEFAULT")
 	writeSettings(t, `{"provider":{"openai":{"api_key":"${UNSET_WITH_DEFAULT:-sk-fallback}"}}}`)
 	report, err := ValidateSettings()
 	if err != nil {

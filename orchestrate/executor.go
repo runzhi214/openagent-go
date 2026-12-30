@@ -55,10 +55,14 @@ func (e *executor) execute(ctx context.Context, def *PlanDef, state *PlanState, 
 		select {
 		case <-ctx.Done():
 			state.Status = PlanStatusCancelled
-			if eventCh != nil {
-				eventCh <- PlanEvent{Type: PlanEventError, ErrText: ctx.Err().Error()}
+			cancelErr := ctx.Err()
+			if cancelErr == nil {
+				cancelErr = context.Canceled
 			}
-			return nil, ctx.Err()
+			if eventCh != nil {
+				eventCh <- PlanEvent{Type: PlanEventError, ErrText: cancelErr.Error()}
+			}
+			return nil, cancelErr
 		default:
 		}
 
@@ -828,6 +832,10 @@ func topoSortPending(pending map[string]StepDef) [][]string {
 }
 
 // affectedSteps returns the set of step IDs that are transitively dependent on startID.
+func enqueueDependent(queue *[]string, id string) {
+	*queue = append(*queue, id)
+}
+
 func affectedSteps(def *PlanDef, startID string) map[string]bool {
 	affected := map[string]bool{startID: true}
 
@@ -844,10 +852,11 @@ func affectedSteps(def *PlanDef, startID string) map[string]bool {
 	for len(queue) > 0 {
 		current := queue[0]
 		queue = queue[1:]
-		for _, next := range dependents[current] {
+		for i := 0; i < len(dependents[current]); i++ {
+			next := dependents[current][i]
 			if !affected[next] {
 				affected[next] = true
-				queue = append(queue, next)
+				enqueueDependent(&queue, next)
 			}
 		}
 	}

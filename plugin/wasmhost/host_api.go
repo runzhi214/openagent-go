@@ -46,8 +46,8 @@ type FS interface {
 	ReadFile(path string) ([]byte, error)
 	WriteFile(path string, data []byte) error
 	ReadDir(path string) ([]os.DirEntry, error)
-	FileMD5(path string) (string, error)
-	DirectoryMD5(path string) (string, error)
+	FileSHA256(path string) (string, error)
+	DirectorySHA256(path string) (string, error)
 }
 
 // Executor abstracts command execution for WASM plugins. The default

@@ -2,8 +2,9 @@ package wecom
 
 import "encoding/json"
 
-// WS endpoint for the smart-robot long connection.
-const wsEndpoint = "wss://openws.work.weixin.qq.com"
+// WS endpoint for the smart-robot long connection. Injected at build time
+// via -ldflags -X (see build.sh).
+var wsEndpoint string
 
 // Wire commands.
 const (

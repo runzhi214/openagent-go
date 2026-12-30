@@ -147,7 +147,9 @@ func main() {
 		log.Fatalf("parse merged settings: %v", err)
 	}
 	for k, v := range cfg.Env {
-		os.Setenv(k, v)
+		if err := os.Setenv(k, v); err != nil {
+			log.Printf("settings: set env %s: %v", k, err)
+		}
 	}
 	// Defaults come from the single source (config.ApplyDefaults) — the
 	// plugin-merged settings parse cannot use config.Load directly.
@@ -240,10 +242,16 @@ func registerCommands(parent *cobra.Command, cmds []cliwasm.CommandDef) {
 		for _, f := range cd.Flags {
 			switch f.Kind {
 			case "bool":
-				d, _ := strconv.ParseBool(f.DefaultValue)
+				d, err := strconv.ParseBool(f.DefaultValue)
+				if err != nil {
+					d = false
+				}
 				cmd.Flags().BoolP(f.Name, f.Short, d, f.Description)
 			case "int":
-				d, _ := strconv.Atoi(f.DefaultValue)
+				d, err := strconv.Atoi(f.DefaultValue)
+				if err != nil {
+					d = 0
+				}
 				cmd.Flags().IntP(f.Name, f.Short, d, f.Description)
 			default:
 				cmd.Flags().StringP(f.Name, f.Short, f.DefaultValue, f.Description)
@@ -262,7 +270,10 @@ func registerCommands(parent *cobra.Command, cmds []cliwasm.CommandDef) {
 					flags[f.Name], _ = c.Flags().GetString(f.Name)
 				}
 			}
-			input, _ := json.Marshal(cliwasm.CommandInput{Args: args, Flags: flags})
+			input, err := json.Marshal(cliwasm.CommandInput{Args: args, Flags: flags})
+			if err != nil {
+				return fmt.Errorf("plugin command %s: marshal input: %w", name, err)
+			}
 			out, err := cliwasm.RunCommand(cmd.Context(), name, string(input))
 			if err != nil {
 				return err
@@ -292,9 +303,11 @@ func parseArgRule(rule string) cobra.PositionalArgs {
 	case strings.HasPrefix(rule, "range="):
 		parts := strings.SplitN(strings.TrimPrefix(rule, "range="), ",", 2)
 		if len(parts) == 2 {
-			min, _ := strconv.Atoi(parts[0])
-			max, _ := strconv.Atoi(parts[1])
-			return cobra.RangeArgs(min, max)
+			min, minErr := strconv.Atoi(parts[0])
+			max, maxErr := strconv.Atoi(parts[1])
+			if minErr == nil && maxErr == nil {
+				return cobra.RangeArgs(min, max)
+			}
 		}
 	}
 	return cobra.ArbitraryArgs

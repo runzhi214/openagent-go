@@ -32,7 +32,11 @@ func (rt *Runtime) cancelCompensation(ctx context.Context, session openagent.Ses
 		}
 	}
 	if rt.deps.SessionStore == nil {
-		sendComp(openagent.StreamEvent{Type: openagent.StreamAborted, Error: ctx.Err()})
+		cancelErr := ctx.Err()
+		if cancelErr == nil {
+			cancelErr = context.Canceled
+		}
+		sendComp(openagent.StreamEvent{Type: openagent.StreamAborted, Error: cancelErr})
 		return
 	}
 	// Find assistant tool_calls in the working set whose results are missing
@@ -78,5 +82,9 @@ func (rt *Runtime) cancelCompensation(ctx context.Context, session openagent.Ses
 			covered[tc.ID] = true
 		}
 	}
-	sendComp(openagent.StreamEvent{Type: openagent.StreamAborted, Error: ctx.Err()})
+	cancelErr := ctx.Err()
+	if cancelErr == nil {
+		cancelErr = context.Canceled
+	}
+	sendComp(openagent.StreamEvent{Type: openagent.StreamAborted, Error: cancelErr})
 }

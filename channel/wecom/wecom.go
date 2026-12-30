@@ -239,7 +239,9 @@ func (c *Channel) handleFrame(raw []byte, handler channel.MessageHandler) error 
 
 	case cmdEventCallback:
 		// Always ack with pong first (keeps the server's state clean).
-		_ = c.writeJSON(Frame{Cmd: cmdPong, Headers: FrameHeaders{ReqID: f.Headers.ReqID}})
+		if err := c.writeJSON(Frame{Cmd: cmdPong, Headers: FrameHeaders{ReqID: f.Headers.ReqID}}); err != nil {
+			slog.Debug("wecom: pong write failed", "error", err)
+		}
 
 		var body EventCallbackBody
 		if err := json.Unmarshal(f.Body, &body); err != nil {
@@ -295,7 +297,9 @@ func (c *Channel) heartbeat(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			_ = c.writeJSON(Frame{Cmd: cmdPing, Headers: FrameHeaders{ReqID: newReqID()}})
+			if err := c.writeJSON(Frame{Cmd: cmdPing, Headers: FrameHeaders{ReqID: newReqID()}}); err != nil {
+				slog.Debug("wecom: ping write failed", "error", err)
+			}
 		}
 	}
 }

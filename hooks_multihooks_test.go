@@ -41,7 +41,10 @@ func (h *hrecord) OnToolEnd(_ context.Context, _ FunctionDefinition, _ json.RawM
 func TestMultiHooks_StatePairing(t *testing.T) {
 	a := &hrecord{name: "a"}
 	b := &hrecord{name: "b"}
-	mh := MultiHooks(a, b).(*multiHooks)
+	mh, ok := MultiHooks(a, b).(*multiHooks)
+	if !ok {
+		t.Fatalf("MultiHooks returned %T, want *multiHooks", MultiHooks(a, b))
+	}
 
 	// Simulate the runner's start→end sequence.
 	ss := &FunctionDefinition{Name: "t"}

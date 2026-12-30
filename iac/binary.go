@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
@@ -31,9 +32,33 @@ const (
 )
 
 // defaultInstallDir is where downloaded terraform binaries are cached.
-func defaultInstallDir() string {
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, oaversion.ConfigDirName(), "bin")
+func defaultInstallDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve home dir: %w", err)
+	}
+	return filepath.Join(home, oaversion.ConfigDirName(), "bin"), nil
+}
+
+func globTerraformFiles(dir string) []string {
+	files, err := filepath.Glob(filepath.Join(dir, "*.tf"))
+	if err != nil {
+		slog.Debug("iac: glob tf files failed", "dir", dir, "error", err)
+		return nil
+	}
+	return files
+}
+
+func closeIACResource(c io.Closer, label string) {
+	if err := c.Close(); err != nil {
+		slog.Debug("iac: close failed", "resource", label, "error", err)
+	}
+}
+
+func removeIACPath(path, label string) {
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		slog.Debug("iac: remove failed", "path", path, "label", label, "error", err)
+	}
 }
 
 // Detect looks for an existing terraform binary in PATH.
@@ -43,7 +68,10 @@ func Detect() (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	ver, _ := detectVersion(path)
+	ver, err := detectVersion(path)
+	if err != nil {
+		return path, "", nil
+	}
 	return path, ver, nil
 }
 
@@ -134,7 +162,7 @@ func downloadFromMirror(ctx context.Context, mirror, ver, destDir string) (strin
 		return "", fmt.Errorf("unzip: %w", err)
 	}
 
-	os.Remove(zipPath) // clean up zip
+	removeIACPath(zipPath, "terraform zip")
 	return binPath, nil
 }
 
@@ -190,7 +218,7 @@ func installViaHCInstall(ctx context.Context, ver, destDir string) (string, erro
 		if err := copyFile(binPath, dstPath); err != nil {
 			return "", fmt.Errorf("rename binary: %w", err)
 		}
-		os.Remove(binPath)
+		removeIACPath(binPath, "hc-install source")
 	}
 	return dstPath, nil
 }
@@ -223,7 +251,10 @@ func EnsureTerraform(ctx context.Context, cfg Config) (string, error) {
 	}
 
 	// 3+4. Install.
-	destDir := defaultInstallDir()
+	destDir, err := defaultInstallDir()
+	if err != nil {
+		return "", err
+	}
 	installPath, err := Install(ctx, cfg.Version, cfg.BinaryMirrors, destDir)
 	if err != nil {
 		if pathVersion != "" {
@@ -303,15 +334,15 @@ func downloadFile(ctx context.Context, url, dest string) error {
 	}
 
 	n, err := copyLimited(f, resp.Body, maxDownloadBytes)
-	if closeErr := f.Close(); err == nil {
+	if closeErr := f.Close(); closeErr != nil && err == nil {
 		err = closeErr
 	}
 	if err != nil {
-		os.Remove(dest) // clean up partial download
+		removeIACPath(dest, "partial download")
 		return err
 	}
 	if n == 0 {
-		os.Remove(dest)
+		removeIACPath(dest, "empty download")
 		return fmt.Errorf("downloaded file is empty")
 	}
 	return nil
@@ -358,6 +389,9 @@ func unzip(zipPath, destPath string) error {
 		return err
 	}
 	defer r.Close()
+	if len(r.File) == 0 {
+		return fmt.Errorf("terraform archive %s is empty", zipPath)
+	}
 
 	for _, f := range r.File {
 		// Skip directories and non-binary files.
@@ -382,19 +416,19 @@ func unzip(zipPath, destPath string) error {
 
 		out, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o700)
 		if err != nil {
-			rc.Close()
+			closeIACResource(rc, "zip entry")
 			return err
 		}
 
 		_, copyErr := copyLimited(out, rc, maxTerraformBinaryBytes)
 		closeErr := out.Close()
-		rc.Close()
+		closeIACResource(rc, "zip entry")
 		if copyErr != nil {
-			_ = os.Remove(destPath)
+			removeIACPath(destPath, "partial terraform binary")
 			return copyErr
 		}
 		if closeErr != nil {
-			_ = os.Remove(destPath)
+			removeIACPath(destPath, "partial terraform binary")
 			return closeErr
 		}
 		return nil

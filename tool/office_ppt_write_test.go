@@ -2,7 +2,6 @@ package tool
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"strings"
@@ -24,7 +23,7 @@ export default async function build(pptx, ctx) {
 }
 `
 	outPath := t.TempDir() + "/test.pptx"
-	args, _ := json.Marshal(map[string]any{
+	args := testMustJSON(t, map[string]any{
 		"path":   outPath,
 		"script": script,
 	})
@@ -63,7 +62,7 @@ func TestPptxWriteMissingNode(t *testing.T) {
 	// so this cannot race with TestPptxWriteSmoke.
 	t.Setenv("PATH", "/nonexistent")
 
-	args, _ := json.Marshal(map[string]any{
+	args := testMustJSON(t, map[string]any{
 		"path":   t.TempDir() + "/out.pptx",
 		"script": "export default async function build(pptx, ctx) {}",
 	})

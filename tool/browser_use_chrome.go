@@ -26,10 +26,12 @@ import (
 // This avoids requiring the operator to install Chrome manually on a
 // headless server (the primary deployment target).
 
+// cftVersionURL is the JSON endpoint listing the last-known-good
+// Chrome-for-Testing versions per platform. Injected at build time via
+// -ldflags -X (see build.sh).
+var cftVersionURL string
+
 const (
-	// cftVersionURL is the JSON endpoint listing the last-known-good
-	// Chrome-for-Testing versions per platform.
-	cftVersionURL = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json"
 	// cftDownloadRetries bounds download attempts; a flaky mirror should
 	// not kill the whole tool.
 	cftDownloadRetries = 3
@@ -235,7 +237,7 @@ func downloadChromeForTesting(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("extract CfT zip: %w", err)
 	}
 	// Clean up the zip; the extracted tree is the cache.
-	_ = os.Remove(zipPath)
+	cleanupRemove(zipPath)
 
 	// macOS / Linux: ensure the binary is executable.
 	if runtime.GOOS != "windows" {
@@ -324,12 +326,12 @@ func downloadFile(ctx context.Context, url, destPath string) error {
 		return err
 	}
 	if _, err := copyLimited(f, resp.Body, cftMaxDownloadBytes); err != nil {
-		f.Close()
-		_ = os.Remove(tmpPath)
+		cleanupClose(f)
+		cleanupRemove(tmpPath)
 		return err
 	}
 	if err := f.Close(); err != nil {
-		_ = os.Remove(tmpPath)
+		cleanupRemove(tmpPath)
 		return err
 	}
 	return os.Rename(tmpPath, destPath)
@@ -418,7 +420,7 @@ func extractZipSafe(zipPath, dest string) error {
 
 		if mode&os.ModeSymlink != 0 {
 			linkPath, err := io.ReadAll(io.LimitReader(rc, cftMaxLinkBytes+1))
-			rc.Close()
+			cleanupClose(rc)
 			if err != nil {
 				return err
 			}
@@ -434,7 +436,7 @@ func extractZipSafe(zipPath, dest string) error {
 			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 				return fmt.Errorf("zip-slip: symlink %q escapes destination", f.Name)
 			}
-			_ = os.Remove(target)
+			cleanupRemove(target)
 			if err := os.Symlink(linkTarget, target); err != nil {
 				return fmt.Errorf("create symlink %q: %w", f.Name, err)
 			}
@@ -449,18 +451,18 @@ func extractZipSafe(zipPath, dest string) error {
 		}
 		out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
 		if err != nil {
-			rc.Close()
+			cleanupClose(rc)
 			return err
 		}
 		n, copyErr := copyLimited(out, rc, cftMaxExtractBytes-total)
 		closeErr := out.Close()
-		rc.Close()
+		cleanupClose(rc)
 		if copyErr != nil {
-			_ = os.Remove(target)
+			cleanupRemove(target)
 			return copyErr
 		}
 		if closeErr != nil {
-			_ = os.Remove(target)
+			cleanupRemove(target)
 			return closeErr
 		}
 		total += n

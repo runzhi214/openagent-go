@@ -448,7 +448,7 @@ func (m *WechatManager) SetCredentials(token, baseURL, accountID, userID string)
 		return fmt.Errorf("wechat: token is required")
 	}
 	if baseURL == "" {
-		baseURL = wechatDefaultBaseURL
+		baseURL = protocol.DefaultBaseURL
 	}
 	if err := saveWechatToSettings(WechatCredentials{Token: token, BaseURL: baseURL, AccountID: accountID, UserID: userID}); err != nil {
 		return err
@@ -458,10 +458,6 @@ func (m *WechatManager) SetCredentials(token, baseURL, accountID, userID string)
 	m.mu.Unlock()
 	return nil
 }
-
-// wechatDefaultBaseURL is used when submitted credentials carry no base
-// URL (the login flow normally fills it in).
-const wechatDefaultBaseURL = "https://ilinkai.weixin.qq.com"
 
 // wechatMessageHandler routes incoming WeChat messages to the agent: one
 // ephemeral run per message, collecting the final answer and sending it

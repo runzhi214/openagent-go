@@ -2,7 +2,6 @@ package wechat
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -35,7 +34,7 @@ func (f *fakeILink) handler() http.Handler {
 		f.qrcodes++
 		qr := fmt.Sprintf("qr-%d", f.qrcodes)
 		f.mu.Unlock()
-		json.NewEncoder(w).Encode(map[string]any{"qrcode": qr, "qrcode_img_content": "https://qr/" + qr})
+		testEncodeJSON(w, map[string]any{"qrcode": qr, "qrcode_img_content": "https://qr/" + qr})
 	})
 	mux.HandleFunc("/ilink/bot/get_qrcode_status", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -43,12 +42,12 @@ func (f *fakeILink) handler() http.Handler {
 		vc := r.URL.Query().Get("verify_code")
 		if vc != "" {
 			if status, ok := f.statusesByVerify[vc]; ok {
-				json.NewEncoder(w).Encode(map[string]any{"status": status})
+				testEncodeJSON(w, map[string]any{"status": status})
 				return
 			}
 		}
 		if len(f.statuses) == 0 {
-			json.NewEncoder(w).Encode(map[string]any{"status": "wait"})
+			testEncodeJSON(w, map[string]any{"status": "wait"})
 			return
 		}
 		status := f.statuses[0]
@@ -63,7 +62,7 @@ func (f *fakeILink) handler() http.Handler {
 		case "scaned_but_redirect":
 			resp["redirect_host"] = "redirect.example"
 		}
-		json.NewEncoder(w).Encode(resp)
+		testEncodeJSON(w, resp)
 	})
 	return mux
 }
@@ -104,9 +103,9 @@ func TestLoginConfirmedBaseURL(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ilink/bot/get_bot_qrcode":
-			json.NewEncoder(w).Encode(map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
+			testEncodeJSON(w, map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
 		case "/ilink/bot/get_qrcode_status":
-			json.NewEncoder(w).Encode(map[string]any{"status": "confirmed", "bot_token": "t", "ilink_bot_id": "b", "ilink_user_id": "u", "baseurl": "https://api.example"})
+			testEncodeJSON(w, map[string]any{"status": "confirmed", "bot_token": "t", "ilink_bot_id": "b", "ilink_user_id": "u", "baseurl": "https://api.example"})
 		}
 	}))
 	defer srv.Close()
@@ -216,9 +215,9 @@ func TestLoginBindedRedirectReusesLocalCreds(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ilink/bot/get_bot_qrcode":
-			json.NewEncoder(w).Encode(map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
+			testEncodeJSON(w, map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
 		case "/ilink/bot/get_qrcode_status":
-			json.NewEncoder(w).Encode(map[string]any{"status": "binded_redirect"})
+			testEncodeJSON(w, map[string]any{"status": "binded_redirect"})
 		}
 	}))
 	defer srv.Close()
@@ -241,9 +240,9 @@ func TestLoginBindedRedirectWithoutLocalCreds(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ilink/bot/get_bot_qrcode":
-			json.NewEncoder(w).Encode(map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
+			testEncodeJSON(w, map[string]any{"qrcode": "qr-1", "qrcode_img_content": "u"})
 		case "/ilink/bot/get_qrcode_status":
-			json.NewEncoder(w).Encode(map[string]any{"status": "binded_redirect"})
+			testEncodeJSON(w, map[string]any{"status": "binded_redirect"})
 		}
 	}))
 	defer srv.Close()

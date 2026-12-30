@@ -33,7 +33,9 @@ func New(dir string) (*Store, error) {
 
 	data, err := os.ReadFile(s.path)
 	if err == nil {
-		json.Unmarshal(data, &s.sessions)
+		if parseErr := json.Unmarshal(data, &s.sessions); parseErr != nil {
+			return nil, fmt.Errorf("file sessionstore: parse %s: %w", s.path, parseErr)
+		}
 	}
 
 	return s, nil

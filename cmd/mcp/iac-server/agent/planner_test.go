@@ -87,7 +87,11 @@ func TestGeneratePlanRollback_BestEffortBoth(t *testing.T) {
 	if err := os.Chmod(dir, 0555); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = os.Chmod(dir, 0755) }() // restore so t.TempDir cleanup works
+	defer func() {
+		if chmodErr := os.Chmod(dir, 0755); chmodErr != nil {
+			t.Logf("restore temp dir perms: %v", chmodErr)
+		}
+	}() // restore so t.TempDir cleanup works
 
 	// Simulate the rollback block from generate_terraform_plan's failure path.
 	dag, err := loadDag(dir)
@@ -137,8 +141,10 @@ func TestGeneratePlanRollback_BestEffortBoth(t *testing.T) {
 	}
 
 	// Verify cost.json was removed.
-	if _, err := os.Stat(filepath.Join(dir, "cost.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "cost.json")); err == nil {
 		t.Fatal("cost.json should be removed after successful invalidateCost")
+	} else if !os.IsNotExist(err) {
+		t.Fatalf("stat cost.json: %v", err)
 	}
 
 	// Verify a subsequent apply would be blocked: DagSpecified is not in

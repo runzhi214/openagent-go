@@ -2,7 +2,6 @@ package feishu
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,7 +58,7 @@ func TestReceiveFromContext(t *testing.T) {
 func TestSendFileExecute_FileNotFound(t *testing.T) {
 	dir := t.TempDir()
 	sf := NewSendFile(&Channel{}, dir)
-	args, _ := json.Marshal(SendFileParams{Path: "nonexistent.txt"})
+	args := testMustJSON(t, SendFileParams{Path: "nonexistent.txt"})
 	result := sf.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("expected error for nonexistent file")
@@ -72,7 +71,7 @@ func TestSendFileExecute_EmptyFile(t *testing.T) {
 	os.WriteFile(path, []byte{}, 0644)
 
 	sf := NewSendFile(&Channel{}, dir)
-	args, _ := json.Marshal(SendFileParams{Path: "empty.txt"})
+	args := testMustJSON(t, SendFileParams{Path: "empty.txt"})
 	result := sf.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("expected error for empty file")
@@ -82,10 +81,10 @@ func TestSendFileExecute_EmptyFile(t *testing.T) {
 func TestSendFileExecute_Directory(t *testing.T) {
 	dir := t.TempDir()
 	subdir := filepath.Join(dir, "subdir")
-	os.MkdirAll(subdir, 0755)
+	testMustMkdirAll(t, subdir, 0755)
 
 	sf := NewSendFile(&Channel{}, dir)
-	args, _ := json.Marshal(SendFileParams{Path: "subdir"})
+	args := testMustJSON(t, SendFileParams{Path: "subdir"})
 	result := sf.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("expected error for directory")
@@ -98,7 +97,7 @@ func TestSendFileExecute_NoChatContext(t *testing.T) {
 	os.WriteFile(path, []byte("hello"), 0644)
 
 	sf := NewSendFile(&Channel{}, dir)
-	args, _ := json.Marshal(SendFileParams{Path: "test.txt"})
+	args := testMustJSON(t, SendFileParams{Path: "test.txt"})
 	result := sf.Execute(context.Background(), args)
 	if result.Error == nil {
 		t.Fatal("expected error when no Feishu chat context")

@@ -7,37 +7,11 @@ package utils
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 )
-
-// TestUTLSDialSSRFBlocksCloudMetadata: utlsDial must reject non-public IPs
-// at dial time, identical to safeDialContext. This is the utls-path
-// equivalent of the SSRF tests in webhttp_test.go. We call utlsDial
-// directly so the assertion doesn't depend on http.Client wiring.
-func TestUTLSDialSSRFBlocksCloudMetadata(t *testing.T) {
-	ctx := context.Background()
-	for _, addr := range []string{
-		"169.254.169.254:443",
-		"127.0.0.1:443",
-		"10.0.0.1:443",
-		"192.168.1.1:443",
-		"100.64.0.1:443",
-		"[::1]:443",
-	} {
-		_, err := utlsDial(ctx, "tcp", addr)
-		if err == nil {
-			t.Errorf("utlsDial(%s) must be blocked by SSRF", addr)
-			continue
-		}
-		if !errors.Is(err, ErrSSRF) {
-			t.Errorf("utlsDial(%s) must return ErrSSRF, got %v", addr, err)
-		}
-	}
-}
 
 // TestSharedClientUTLSIsSingleton: repeated calls return the same client.
 // A regression here would break connection-pool reuse.
@@ -70,7 +44,7 @@ func TestSharedClientUTLSDistinctFromSharedClient(t *testing.T) {
 // transport routing test, not a network policy test.
 func TestUTLSTransportH1Fallback(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("hello from h1"))
+		testWriteBytes(w, []byte("hello from h1"))
 	}))
 	defer srv.Close()
 

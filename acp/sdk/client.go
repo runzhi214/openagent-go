@@ -33,6 +33,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"os/exec"
 	"sync"
 )
@@ -117,8 +118,12 @@ func (c *Client) connectIO(ctx context.Context, stdin io.Writer, stdout io.Reade
 func subprocessCloser(cmd *exec.Cmd) io.Closer {
 	return closerFunc(func() error {
 		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+			if err := cmd.Process.Kill(); err != nil {
+				slog.Debug("acp: kill subprocess failed", "error", err)
+			}
+			if err := cmd.Wait(); err != nil {
+				slog.Debug("acp: wait subprocess failed", "error", err)
+			}
 		}
 		return nil
 	})
@@ -373,11 +378,15 @@ func (s *Session) Logout(ctx context.Context) (*LogoutResponse, error) {
 func (s *Session) Close() error {
 	if s.stdin != nil {
 		if wc, ok := s.stdin.(io.WriteCloser); ok {
-			_ = wc.Close()
+			if err := wc.Close(); err != nil {
+				slog.Debug("acp: close stdin failed", "error", err)
+			}
 		}
 	}
 	if s.closer != nil {
-		_ = s.closer.Close()
+		if err := s.closer.Close(); err != nil {
+			slog.Debug("acp: close subprocess failed", "error", err)
+		}
 	}
 	return nil
 }
@@ -425,7 +434,10 @@ func (s *Session) request(ctx context.Context, method string, params any) (rpcRe
 		Params  any    `json:"params,omitempty"`
 	}{JSONRPC: "2.0", ID: id, Method: method, Params: params}
 
-	reqBody, _ := json.Marshal(req)
+	reqBody, err := json.Marshal(req)
+	if err != nil {
+		return rpcResponse{}, fmt.Errorf("acp marshal %s: %w", method, err)
+	}
 	call := &pendingCall{done: make(chan struct{})}
 
 	s.mu.Lock()
@@ -439,10 +451,10 @@ func (s *Session) request(ctx context.Context, method string, params any) (rpcRe
 	}()
 
 	s.writeMu.Lock()
-	_, err := s.stdin.Write(append(reqBody, '\n'))
+	_, writeErr := s.stdin.Write(append(reqBody, '\n'))
 	s.writeMu.Unlock()
-	if err != nil {
-		return rpcResponse{}, fmt.Errorf("acp write %s: %w", method, err)
+	if writeErr != nil {
+		return rpcResponse{}, fmt.Errorf("acp write %s: %w", method, writeErr)
 	}
 
 	select {
@@ -460,9 +472,12 @@ func (s *Session) notify(ctx context.Context, method string, params any) error {
 		Method  string `json:"method"`
 		Params  any    `json:"params,omitempty"`
 	}{JSONRPC: "2.0", Method: method, Params: params}
-	body, _ := json.Marshal(notif)
+	body, err := json.Marshal(notif)
+	if err != nil {
+		return fmt.Errorf("acp marshal notification %s: %w", method, err)
+	}
 	s.writeMu.Lock()
-	_, err := s.stdin.Write(append(body, '\n'))
+	_, err = s.stdin.Write(append(body, '\n'))
 	s.writeMu.Unlock()
 	return err
 }
@@ -705,13 +720,21 @@ func (s *Session) writeRPCResponse(id json.RawMessage, result any, err error) {
 
 	if err != nil {
 		resp.Error = &Error{Code: ErrorCodeInternal, Message: err.Error()}
+	} else if raw, marshalErr := json.Marshal(result); marshalErr != nil {
+		resp.Error = &Error{Code: ErrorCodeInternal, Message: marshalErr.Error()}
 	} else {
-		resp.Result, _ = json.Marshal(result)
+		resp.Result = raw
 	}
 
-	data, _ := json.Marshal(resp)
+	data, marshalErr := json.Marshal(resp)
+	if marshalErr != nil {
+		slog.Debug("acp: marshal response failed", "error", marshalErr)
+		return
+	}
 	s.writeMu.Lock()
-	s.stdin.Write(append(data, '\n'))
+	if _, err := s.stdin.Write(append(data, '\n')); err != nil {
+		slog.Debug("acp: write response failed", "error", err)
+	}
 	s.writeMu.Unlock()
 }
 

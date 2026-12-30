@@ -346,7 +346,9 @@ func (d *httpDispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(k, v)
 	}
 	w.WriteHeader(resp.Status)
-	w.Write([]byte(resp.Body))
+	if _, err := w.Write([]byte(resp.Body)); err != nil {
+		log.Printf("cli:http response write failed: %v", err)
+	}
 }
 
 // writeJSONError writes an error response as JSON with the right
@@ -356,7 +358,9 @@ func writeJSONError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
-	w.Write([]byte(`{"error":` + strconv.Quote(msg) + `}`))
+	if _, err := w.Write([]byte(`{"error":` + strconv.Quote(msg) + `}`)); err != nil {
+		log.Printf("cli:http error response write failed: %v", err)
+	}
 }
 
 // firstValueMap flattens url.Values to one value per key (the first).
@@ -408,7 +412,9 @@ func readBody(r *http.Request, cap int64, timeout time.Duration) ([]byte, error)
 		}
 		return res.data, nil
 	case <-time.After(timeout):
-		r.Body.Close() // abort the read; the goroutine exits on the error
+		if err := r.Body.Close(); err != nil {
+			log.Printf("cli:http body close failed: %v", err)
+		}
 		return nil, errors.New("request body read timed out")
 	}
 }

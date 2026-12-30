@@ -94,7 +94,11 @@ func main() {
 
 	ms.WithSummarizer(summarizer.New(model).WithMaxTokens(4096))
 
-	workDir, _ := filepath.Abs(".")
+	workDir, err := filepath.Abs(".")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "resolve workdir: %v\n", err)
+		os.Exit(1)
+	}
 	fileTools := []openagent.Tool{
 		opentool.NewReadFile(workDir),
 		opentool.NewWriteFile(workDir),

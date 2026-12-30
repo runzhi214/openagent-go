@@ -2,7 +2,6 @@ package rest
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -84,11 +83,11 @@ func TestTeamHandleChatModelOverride(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	defer createResp.Body.Close()
+	defer testCloseWriter(createResp.Body)
 	var info struct {
 		ID string `json:"sessionId"`
 	}
-	if err := json.NewDecoder(createResp.Body).Decode(&info); err != nil {
+	if err := testDecodeJSON(createResp.Body, &info); err != nil {
 		t.Fatalf("decode create: %v", err)
 	}
 	if info.ID == "" {
@@ -102,7 +101,7 @@ func TestTeamHandleChatModelOverride(t *testing.T) {
 	if err != nil {
 		t.Fatalf("chat: %v", err)
 	}
-	defer chatResp.Body.Close()
+	defer testCloseWriter(chatResp.Body)
 	if chatResp.StatusCode != http.StatusOK {
 		t.Fatalf("chat status %d", chatResp.StatusCode)
 	}
@@ -134,8 +133,8 @@ func TestTeamGetSessionContextWindow(t *testing.T) {
 	var info struct {
 		ID string `json:"sessionId"`
 	}
-	json.NewDecoder(createResp.Body).Decode(&info)
-	createResp.Body.Close()
+	testDecodeJSON(createResp.Body, &info)
+	testCloseWriter(createResp.Body)
 
 	chatResp, err := http.Post(srv.URL+"/team/sessions/"+info.ID+"/chat",
 		"application/json",
@@ -144,7 +143,7 @@ func TestTeamGetSessionContextWindow(t *testing.T) {
 		t.Fatalf("chat: %v", err)
 	}
 	io.ReadAll(chatResp.Body)
-	chatResp.Body.Close()
+	testCloseWriter(chatResp.Body)
 
 	// GET session detail.
 	getResp, err := http.Get(srv.URL + "/team/sessions/" + info.ID)
@@ -156,7 +155,7 @@ func TestTeamGetSessionContextWindow(t *testing.T) {
 		ContextWindow int            `json:"contextWindow"`
 		Meta          map[string]any `json:"_meta"`
 	}
-	if err := json.NewDecoder(getResp.Body).Decode(&detail); err != nil {
+	if err := testDecodeJSON(getResp.Body, &detail); err != nil {
 		t.Fatalf("decode detail: %v", err)
 	}
 	if detail.ContextWindow != 16000 {
@@ -188,8 +187,8 @@ func TestTeamHandleChatUnknownModelFallback(t *testing.T) {
 	var info struct {
 		ID string `json:"sessionId"`
 	}
-	json.NewDecoder(createResp.Body).Decode(&info)
-	createResp.Body.Close()
+	testDecodeJSON(createResp.Body, &info)
+	testCloseWriter(createResp.Body)
 
 	// Chat selecting a modelId that was never registered (with its provider).
 	chatResp, err := http.Post(srv.URL+"/team/sessions/"+info.ID+"/chat",
@@ -198,7 +197,7 @@ func TestTeamHandleChatUnknownModelFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("chat: %v", err)
 	}
-	defer chatResp.Body.Close()
+	defer testCloseWriter(chatResp.Body)
 	if chatResp.StatusCode != http.StatusOK {
 		t.Fatalf("chat status %d, want 200 (unknown model should fall back, not error)", chatResp.StatusCode)
 	}
@@ -226,7 +225,7 @@ func TestTeamHandleChatUnknownModelFallback(t *testing.T) {
 		ContextWindow int            `json:"contextWindow"`
 		Meta          map[string]any `json:"_meta"`
 	}
-	if err := json.NewDecoder(getResp.Body).Decode(&detail); err != nil {
+	if err := testDecodeJSON(getResp.Body, &detail); err != nil {
 		t.Fatalf("decode detail: %v", err)
 	}
 	if detail.ContextWindow != 8000 {
@@ -255,8 +254,8 @@ func TestTeamHandleChatModelIDOnlyNoProvider(t *testing.T) {
 	var info struct {
 		ID string `json:"sessionId"`
 	}
-	json.NewDecoder(createResp.Body).Decode(&info)
-	createResp.Body.Close()
+	testDecodeJSON(createResp.Body, &info)
+	testCloseWriter(createResp.Body)
 
 	// Chat selecting model-b with NO provider — exercises the HasSuffix scan.
 	chatResp, err := http.Post(srv.URL+"/team/sessions/"+info.ID+"/chat",
@@ -265,7 +264,7 @@ func TestTeamHandleChatModelIDOnlyNoProvider(t *testing.T) {
 	if err != nil {
 		t.Fatalf("chat: %v", err)
 	}
-	defer chatResp.Body.Close()
+	defer testCloseWriter(chatResp.Body)
 	if chatResp.StatusCode != http.StatusOK {
 		t.Fatalf("chat status %d", chatResp.StatusCode)
 	}

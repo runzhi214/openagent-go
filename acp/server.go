@@ -1183,8 +1183,8 @@ func (s *AgentServer) bridgeElicit(connCtx context.Context, sid openacp.SessionI
 		// Cancelled (session/cancel or disconnect) or transport failure:
 		// the user never answered — report dismissal, not an error, so a
 		// still-alive server sees a well-formed cancel.
-		if ectx.Err() != nil {
-			slog.Warn("acp elicitation cancelled", "session", sid, "elapsed", time.Since(start).Round(time.Millisecond), "error", ectx.Err())
+		if cancelErr := ectx.Err(); cancelErr != nil {
+			slog.Warn("acp elicitation cancelled", "session", sid, "elapsed", time.Since(start).Round(time.Millisecond), "error", cancelErr)
 			return &mcpsdk.ElicitResult{Action: "cancel"}, nil
 		}
 		slog.Error("acp elicitation failed", "session", sid, "elapsed", time.Since(start).Round(time.Millisecond), "error", err)
@@ -2482,7 +2482,9 @@ func (s *AgentServer) OnSetSessionConfigOption(ctx context.Context, req openacp.
 	needsConfigUpdate := true
 	if req.ConfigID == "mode" {
 		if v, ok := ss.ConfigString("mode"); ok {
-			_ = s.setSessionMode(ctx, req.SessionID, v)
+			if err := s.setSessionMode(ctx, req.SessionID, v); err != nil {
+				slog.Debug("acp: sync session mode failed", "session", req.SessionID, "error", err)
+			}
 			needsConfigUpdate = false // already sent by setSessionMode
 		}
 	}
@@ -3019,7 +3021,9 @@ func (s *AgentServer) generateTitle(sid openacp.SessionId, model openagent.Model
 	// Update the persisted title and notify subscribers.
 	updateCtx, updateCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer updateCancel()
-	s.renameSession(updateCtx, sid, title)
+	if err := s.renameSession(updateCtx, sid, title); err != nil {
+		slog.Debug("acp: persist generated title failed", "session", sid, "error", err)
+	}
 	if s.updateSender != nil {
 		s.updateSender.SendSessionUpdate(sid, openacp.SessionUpdate{
 			SessionUpdate: "session_info_update",
@@ -3717,7 +3721,10 @@ func (a *acpApprover) Ask(ctx context.Context, call openagent.ToolCall, def open
 	var params struct {
 		RiskNote string `json:"risk_note"`
 	}
-	hasRisk := json.Unmarshal([]byte(call.Function.Arguments), &params) == nil && strings.TrimSpace(params.RiskNote) != ""
+	hasRisk := false
+	if err := json.Unmarshal([]byte(call.Function.Arguments), &params); err == nil {
+		hasRisk = strings.TrimSpace(params.RiskNote) != ""
+	}
 	if hasRisk {
 		meta = map[string]any{"_risk_note": params.RiskNote}
 	}

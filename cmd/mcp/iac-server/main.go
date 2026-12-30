@@ -112,7 +112,10 @@ func main() {
 	// surfaced on connection failure, so it's not reliable for debugging).
 	iacHome := os.Getenv("IAC_HOME")
 	if iacHome == "" {
-		home, _ := os.UserHomeDir()
+		home, err := os.UserHomeDir()
+		if err != nil {
+			fatal(fmt.Errorf("resolve home dir: %w", err))
+		}
 		iacHome = filepath.Join(home, version.ConfigDirName(), "mcp", "iac-server")
 	}
 	// Create the home directory BEFORE opening the log file — O_CREATE does
@@ -126,7 +129,11 @@ func main() {
 	if err != nil {
 		fatal(fmt.Errorf("open log file: %w", err))
 	}
-	defer func() { _ = logFile.Close() }()
+	defer func() {
+		if closeErr := logFile.Close(); closeErr != nil {
+			slog.Debug("iac-server: close log file failed", "error", closeErr)
+		}
+	}()
 	slog.SetDefault(slog.New(slog.NewTextHandler(logFile, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
 	// ── Select cloud provider ──
@@ -201,7 +208,7 @@ func main() {
 	// user configuration; user-supplied mirrors are appended and tried after
 	// it (terraform falls through mirror entries in order).
 	providerMirrors := []string{}
-	if cloud.Name() == "huaweicloud" {
+	if cloud.Name() == "huaweicloud" && huaweicloud.DefaultProviderMirror != "" {
 		providerMirrors = append(providerMirrors, huaweicloud.DefaultProviderMirror)
 	}
 	providerMirrors = append(providerMirrors, splitCSV(os.Getenv("TF_PROVIDER_MIRRORS"))...)

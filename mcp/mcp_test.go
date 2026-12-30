@@ -22,7 +22,9 @@ func (t *echoTool) Definition() openagent.FunctionDefinition {
 
 func (t *echoTool) Execute(_ context.Context, args json.RawMessage) *openagent.ToolResult {
 	var p struct{ Message string }
-	json.Unmarshal(args, &p)
+	if err := json.Unmarshal(args, &p); err != nil {
+		return openagent.ErrorResult(err, false, "")
+	}
 	return &openagent.ToolResult{Content: "echo: " + p.Message}
 }
 
@@ -85,7 +87,7 @@ func TestServerClientRoundTrip(t *testing.T) {
 	}
 
 	// Call the tool.
-	args, _ := json.Marshal(map[string]string{"message": "hello"})
+	args := testMustJSON(t, map[string]string{"message": "hello"})
 	result := tools[0].Execute(ctx, args)
 	if result.Error != nil {
 		t.Fatalf("Execute: %v", result.Error)

@@ -31,7 +31,7 @@ func newOVSyncMock() *ovSyncMock {
 	m := &ovSyncMock{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/sessions", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		testEncodeJSON(w, map[string]any{
 			"status": "ok",
 			"result": map[string]any{"session_id": "s"},
 		})
@@ -41,28 +41,32 @@ func newOVSyncMock() *ovSyncMock {
 		if r.Method == http.MethodPost && strings.HasSuffix(path, "/messages/batch") {
 			raw, _ := io.ReadAll(r.Body)
 			var body map[string]any
-			_ = json.Unmarshal(raw, &body)
+			if err := json.Unmarshal(raw, &body); err != nil {
+				return
+			}
 			n := 0
-			if msgs, ok := body["messages"].([]any); ok {
-				n = len(msgs)
+			if msgsRaw, ok := body["messages"]; ok {
+				if msgs, ok := msgsRaw.([]any); ok {
+					n = len(msgs)
+				}
 			}
 			m.mu.Lock()
 			m.batches++
 			m.mu.Unlock()
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{"session_id": "s", "pending_tokens": 10, "message_count": n},
 			})
 			return
 		}
 		if r.Method == http.MethodPost && strings.HasSuffix(path, "/commit") {
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			testEncodeJSON(w, map[string]any{
 				"status": "ok",
 				"result": map[string]any{"task_id": "t", "archived": true},
 			})
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		testEncodeJSON(w, map[string]any{
 			"status": "ok",
 			"result": map[string]any{"message_count": 0, "pending_tokens": 0, "last_commit_at": ""},
 		})

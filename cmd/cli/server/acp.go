@@ -350,7 +350,10 @@ func BuildACPServer(ctx context.Context, cfg *config.Config) (*openacpsdk.Server
 		}
 	}
 	channelDeps := deps
-	cwd, _ := os.Getwd()
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, nil, fmt.Errorf("acp: get working directory: %w", err)
+	}
 	if sb, err := native.NewWithPolicy(cwd, policy); err == nil {
 		channelDeps.Tools = buildTools(sb, cwd, baseToolList)
 	}

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -274,14 +275,21 @@ func WrapUntrusted(s string) string {
 // underlying TCP connection can be returned to the pool for keep-alive
 // reuse. Calling on an already-drained body is a no-op. Use in defer.
 func DrainAndClose(body io.ReadCloser) {
-	_, _ = io.Copy(io.Discard, body)
-	_ = body.Close()
+	if _, err := io.Copy(io.Discard, body); err != nil {
+		slog.Debug("DrainAndClose: copy failed", "error", err)
+	}
+	if err := body.Close(); err != nil {
+		slog.Debug("DrainAndClose: close failed", "error", err)
+	}
 }
 
 // ReadErrorSnippet reads up to 2 KiB of an error response body for
 // inclusion in the error message — aids debugging without unbounded reads.
 func ReadErrorSnippet(r io.Reader) string {
 	buf := make([]byte, 2048)
-	n, _ := r.Read(buf)
+	n, err := r.Read(buf)
+	if err != nil && n == 0 {
+		return ""
+	}
 	return strings.TrimSpace(string(buf[:n]))
 }

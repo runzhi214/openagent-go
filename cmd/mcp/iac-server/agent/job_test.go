@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -353,7 +352,7 @@ func TestJobManager_OrphanedRunningJobAfterCrash(t *testing.T) {
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
-	data, _ := json.MarshalIndent(orphan, "", "  ")
+	data := testMustJSONIndent(t, orphan, "", "  ")
 	if err := os.WriteFile(filepath.Join(dir, "job-orphan.json"), data, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -404,7 +403,7 @@ func TestJobManager_CleanupStaleRemovesOldJobs(t *testing.T) {
 	old := Job{ID: "job-old", Tool: "test", Status: JobDone,
 		CreatedAt: time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339),
 		UpdatedAt: time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339)}
-	data, _ := json.MarshalIndent(old, "", "  ")
+	data := testMustJSONIndent(t, old, "", "  ")
 	oldPath := filepath.Join(dir, "job-old.json")
 	if err := os.WriteFile(oldPath, data, 0644); err != nil {
 		t.Fatal(err)
@@ -417,7 +416,7 @@ func TestJobManager_CleanupStaleRemovesOldJobs(t *testing.T) {
 	fresh := Job{ID: "job-fresh", Tool: "test", Status: JobDone,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339)}
-	data, _ = json.MarshalIndent(fresh, "", "  ")
+	data = testMustJSONIndent(t, fresh, "", "  ")
 	if err := os.WriteFile(filepath.Join(dir, "job-fresh.json"), data, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +442,7 @@ func TestJobManager_OrphanedRunningNotCleanedUpBeforeFailing(t *testing.T) {
 	orphan := Job{ID: "job-old-orphan", Tool: "test", Status: JobRunning,
 		CreatedAt: time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339),
 		UpdatedAt: time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339)}
-	data, _ := json.MarshalIndent(orphan, "", "  ")
+	data := testMustJSONIndent(t, orphan, "", "  ")
 	path := filepath.Join(dir, "job-old-orphan.json")
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatal(err)

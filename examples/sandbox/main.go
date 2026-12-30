@@ -17,16 +17,41 @@ import (
 )
 
 func main() {
-	dir, _ := os.Getwd()
+	demoURL := os.Getenv("SANDBOX_DEMO_URL")
+	if demoURL == "" {
+		demoURL = "http://127.0.0.1:1/ip"
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "get working directory:", err)
+		os.Exit(1)
+	}
 	workDir := filepath.Join(dir, "sandbox-demo")
-	os.MkdirAll(workDir, 0o700)
-	defer os.RemoveAll(workDir)
+	if err := os.MkdirAll(workDir, 0o700); err != nil {
+		fmt.Fprintln(os.Stderr, "create sandbox dir:", err)
+		os.Exit(1)
+	}
+	defer func() {
+		if err := os.RemoveAll(workDir); err != nil {
+			fmt.Fprintln(os.Stderr, "cleanup sandbox dir:", err)
+		}
+	}()
 
 	// Write a test file inside the workspace.
-	os.WriteFile(filepath.Join(workDir, "secret.txt"), []byte("this is inside the sandbox"), 0o600)
+	if err := os.WriteFile(filepath.Join(workDir, "secret.txt"), []byte("this is inside the sandbox"), 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, "write secret:", err)
+		os.Exit(1)
+	}
 	// Write a file outside the workspace.
-	os.WriteFile(filepath.Join(dir, "outside.txt"), []byte("this is OUTSIDE the sandbox"), 0o600)
-	defer os.Remove(filepath.Join(dir, "outside.txt"))
+	if err := os.WriteFile(filepath.Join(dir, "outside.txt"), []byte("this is OUTSIDE the sandbox"), 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, "write outside:", err)
+		os.Exit(1)
+	}
+	defer func() {
+		if err := os.Remove(filepath.Join(dir, "outside.txt")); err != nil {
+			fmt.Fprintln(os.Stderr, "cleanup outside:", err)
+		}
+	}()
 
 	sb, err := native.New(workDir)
 	if err != nil {
@@ -80,10 +105,10 @@ func main() {
 	fmt.Println("─── Test 3: Network blocked ──")
 	result, _ = sb.Run(ctx, openagent.Command{
 		Program: "/bin/bash",
-		Args:    []string{"-c", "curl -s --connect-timeout 2 https://httpbin.org/ip 2>&1 || echo BLOCKED"},
+		Args:    []string{"-c", "curl -s --connect-timeout 2 " + demoURL + " 2>&1 || echo BLOCKED"},
 		WorkDir: workDir,
 	})
-	fmt.Printf("  Command: curl https://httpbin.org/ip\n")
+	fmt.Printf("  Command: curl %s\n", demoURL)
 	fmt.Printf("  Output:  %q\n", trim(result.Stdout+result.Stderr))
 	if strings.Contains(result.Stdout, "BLOCKED") || result.ExitCode != 0 {
 		fmt.Println("  ✅ Network blocked by sandbox")

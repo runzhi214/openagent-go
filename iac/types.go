@@ -2,6 +2,7 @@ package iac
 
 import (
 	"encoding/json"
+	"log/slog"
 
 	tfjson "github.com/hashicorp/terraform-json"
 )
@@ -102,10 +103,18 @@ func planFromJSON(p *tfjson.Plan) *Plan {
 			Action:  primary,
 		}
 		if rc.Change.Before != nil {
-			change.Before, _ = json.Marshal(rc.Change.Before)
+			if b, err := json.Marshal(rc.Change.Before); err != nil {
+				slog.Debug("planFromJSON: marshal before failed", "error", err)
+			} else {
+				change.Before = b
+			}
 		}
 		if rc.Change.After != nil {
-			change.After, _ = json.Marshal(rc.Change.After)
+			if b, err := json.Marshal(rc.Change.After); err != nil {
+				slog.Debug("planFromJSON: marshal after failed", "error", err)
+			} else {
+				change.After = b
+			}
 		}
 		pl.Changes = append(pl.Changes, change)
 	}

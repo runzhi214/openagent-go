@@ -503,8 +503,8 @@ openagent_pdk::export!(EnvSyncPlugin);
 | 文件系统 | `fs_read(path) -> base64` | 读取文件（base64） |
 | | `fs_write(path, data)` | 写入文件 |
 | | `fs_readdir(path) -> [{name, is_dir}]` | 列出目录 |
-| | `file_md5(path) -> string` | 文件 MD5 哈希 |
-| | `directory_md5(path) -> string` | 目录聚合 MD5 |
+| | `file_sha256(path) -> string` | 文件 SHA-256 哈希 |
+| | `directory_sha256(path) -> string` | 目录聚合 SHA-256 |
 | 运行时 | `runtime_session_id() -> string` | 当前会话 ID |
 | | `runtime_user_id() -> string` | 当前用户 ID |
 | | `runtime_turn_count() -> string` | 当前轮次计数 |
@@ -592,5 +592,4 @@ openagent_pdk::export!(EnvSyncPlugin);
 | `cmd/cli/tui/` | TUI 聊天客户端（bubbletea v2） |
 | `cmd/mcp/` | IaC MCP 服务 — 云部署工具（华为云、阿里云），走 MCP stdio |
 | `skills/` | 内置嵌入技能（`powerpoint`、`skill-creator`）+ `embed.go` 用于 go:embed |
-| `third_party/` | 第三方模型资产（未使用 — embedding 已改为纯外部 provider；待清理） |
 | `site/` | Next.js + React 前端控制面板（频道状态、设置、二维码渲染） |

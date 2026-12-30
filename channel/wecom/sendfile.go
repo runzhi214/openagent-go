@@ -50,7 +50,10 @@ type SendFile struct {
 // NewSendFile creates a SendFile tool bound to a Channel (for WS access)
 // and a workspace root (for path resolution).
 func NewSendFile(ch *Channel, workDir string) *SendFile {
-	abs, _ := filepath.Abs(workDir)
+	abs, err := filepath.Abs(workDir)
+	if err != nil {
+		abs = workDir
+	}
 	return &SendFile{ch: ch, workDir: abs}
 }
 

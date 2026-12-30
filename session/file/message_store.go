@@ -57,8 +57,12 @@ func (m *MessageStore) DeleteSession(ctx context.Context, sessionID string) erro
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	ctxErr := ctx.Err() // capture before I/O — ctx state after removal is irrelevant
-	_ = os.Remove(m.sessionPath(sessionID))
-	_ = os.Remove(m.compressedPath(sessionID))
+	if err := os.Remove(m.sessionPath(sessionID)); err != nil && !os.IsNotExist(err) {
+		slog.Debug("file sessionstore: remove session file failed", "session", sessionID, "error", err)
+	}
+	if err := os.Remove(m.compressedPath(sessionID)); err != nil && !os.IsNotExist(err) {
+		slog.Debug("file sessionstore: remove compressed file failed", "session", sessionID, "error", err)
+	}
 	delete(m.nextIdx, sessionID)
 	return ctxErr
 }
@@ -231,7 +235,11 @@ func (m *MessageStore) Compact(ctx context.Context, sessionID string, throughInd
 	}
 
 	// Load previous compression marker for incremental compression.
-	prev, _ := m.readCompressed(sessionID)
+	prev, err := m.readCompressed(sessionID)
+	if err != nil {
+		slog.Warn("file sessionstore: read compressed marker failed", "session", sessionID, "error", err)
+		prev = nil
+	}
 	lastIdx := 0
 	if prev != nil {
 		lastIdx = prev.ThroughIndex

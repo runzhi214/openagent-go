@@ -331,9 +331,9 @@ func (rt *Runtime) run(ctx context.Context, session openagent.Session, prefix []
 		}
 		rt.observe(ctx, openagent.StageModelCall, "leave", mDetail, mStart, err)
 		if err != nil {
-			if ctx.Err() != nil {
-				chSend(ctx, ch, openagent.StreamEvent{Type: openagent.StreamAborted, Error: ctx.Err()})
-				return nil, ctx.Err()
+			if cancelErr := ctx.Err(); cancelErr != nil {
+				chSend(ctx, ch, openagent.StreamEvent{Type: openagent.StreamAborted, Error: cancelErr})
+				return nil, cancelErr
 			}
 			chSend(ctx, ch, openagent.StreamEvent{Type: openagent.StreamError, Error: err})
 			return nil, err

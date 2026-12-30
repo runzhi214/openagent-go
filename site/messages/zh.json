@@ -393,8 +393,8 @@
           { "name": "fs_read(path)", "purpose": "base64 读" },
           { "name": "fs_write(path, data)", "purpose": "写文件" },
           { "name": "fs_readdir(path)", "purpose": "列目录" },
-          { "name": "file_md5(path)", "purpose": "文件 MD5" },
-          { "name": "directory_md5(path)", "purpose": "目录聚合 MD5" }
+          { "name": "file_sha256(path)", "purpose": "文件 SHA-256" },
+          { "name": "directory_sha256(path)", "purpose": "目录聚合 SHA-256" }
         ]},
         { "category": "runtime", "fns": [
           { "name": "runtime_session_id()", "purpose": "会话 ID" },
