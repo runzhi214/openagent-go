@@ -126,7 +126,11 @@ func TestPromptDoesNotDeadlockOnSlowReader(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	go func() { _ = srv.RunTransport(ctx, slow, stdinR) }()
+	runDone := make(chan struct{})
+	go func() {
+		defer close(runDone)
+		_ = srv.RunTransport(ctx, slow, stdinR)
+	}()
 
 	// Drive a session/prompt request on stdin (the fake handler doesn't
 	// require a real session; mux.handlePrompt calls OnPrompt directly).
@@ -137,7 +141,9 @@ func TestPromptDoesNotDeadlockOnSlowReader(t *testing.T) {
 	}()
 
 	// Slowly drain stdout in the background — slower than production.
+	drainDone := make(chan struct{})
 	go func() {
+		defer close(drainDone)
 		defer stdoutR.Close()
 		b := make([]byte, 32*1024)
 		for {
@@ -145,6 +151,16 @@ func TestPromptDoesNotDeadlockOnSlowReader(t *testing.T) {
 				return
 			}
 		}
+	}()
+	// Closing the stdout reader makes the slow writer fail fast instead of
+	// draining thousands of queued frames after the test completes. Wait for
+	// both transport and drain goroutines so goleak sees a clean package.
+	defer func() {
+		cancel()
+		_ = stdoutR.Close()
+		_ = stdinW.Close()
+		<-runDone
+		<-drainDone
 	}()
 
 	// OnPrompt must return well before the overall 15s budget: producers

@@ -53,7 +53,7 @@ func (r *recordingExtractor) waitCalls(t *testing.T, n int) []extractCall {
 func TestAsyncExtractor_DeltaAccumulates(t *testing.T) {
 	rec := &recordingExtractor{}
 	async := NewAsyncExtractor(rec)
-	defer async.stop()
+	defer async.Close()
 
 	scope := ContextScope{UserID: "alice", SessionID: "conv-1"}
 	msgs1 := []openagent.Message{{Role: openagent.RoleUser, Content: "run1 full"}}
@@ -86,7 +86,7 @@ func TestAsyncExtractor_DeltaAccumulates(t *testing.T) {
 func TestAsyncExtractor_DeltaAcrossDrains(t *testing.T) {
 	rec := &recordingExtractor{}
 	async := NewAsyncExtractor(rec)
-	defer async.stop()
+	defer async.Close()
 
 	scope := ContextScope{UserID: "bob", SessionID: "conv-9"}
 	delta1 := []openagent.Message{{Role: openagent.RoleUser, Content: "a"}}

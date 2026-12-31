@@ -25,10 +25,11 @@ import (
 type AsyncExtractor struct {
 	inner Extractor
 
-	mu      sync.Mutex
-	pending map[string]extractJob // key: scope.UserID+"/"+scope.SessionID
-	queue   chan string           // conversation keys ready for extraction
-	done    chan struct{}         // worker stop (tests)
+	mu        sync.Mutex
+	pending   map[string]extractJob // key: scope.UserID+"/"+scope.SessionID
+	queue     chan string           // conversation keys ready for extraction
+	done      chan struct{}         // closed by Close to stop the worker
+	closeOnce sync.Once
 }
 
 type extractJob struct {
@@ -102,6 +103,14 @@ func (e *AsyncExtractor) Extract(ctx context.Context, scope ContextScope, messag
 // worker drains the queue and extracts the latest job per conversation.
 func (e *AsyncExtractor) worker() {
 	for {
+		// Check shutdown first so a saturated queue cannot indefinitely
+		// defer Close: the two-case select below would pick randomly when
+		// both done and queue are ready.
+		select {
+		case <-e.done:
+			return
+		default:
+		}
 		select {
 		case key := <-e.queue:
 			e.mu.Lock()
@@ -120,8 +129,11 @@ func (e *AsyncExtractor) worker() {
 	}
 }
 
-// stop halts the worker (tests only; a process exits with pending jobs
-// unextracted — best-effort).
-func (e *AsyncExtractor) stop() {
-	close(e.done)
+// Close stops the background worker (pending jobs are dropped, best-effort).
+// It is safe to call more than once and on a nil receiver.
+func (e *AsyncExtractor) Close() {
+	if e == nil {
+		return
+	}
+	e.closeOnce.Do(func() { close(e.done) })
 }

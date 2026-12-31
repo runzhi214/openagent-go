@@ -48,14 +48,18 @@ type Manager struct {
 
 	// stageCh / decisionCh feed the single background observer worker
 	// (Observer lazily creates them; never closed — a close racing a send
-	// would panic, and the worker lives for the manager's lifetime, draining
-	// on process exit; Close only detaches both so no new events are
-	// accepted). 两个 stream 各自 FIFO;单 worker 串行化 wazero 调用 + 隔离
-	// plugin panic。decision 优先排空防止低频 decision 事件被高频 stage 事件
-	// 饥饿。cross-stream 顺序不保证(也无消费者需要——stage 与 decision 路由
-	// 到不同 export)。
-	stageCh    chan openagent.StageEvent
-	decisionCh chan openagent.DecisionEvent
+	// would panic). Close detaches both so no new events are accepted, then
+	// signals observeStop and waits for observeDone before closing the
+	// runtime, so worker invocations cannot race runtime teardown.
+	// 两个 stream 各自 FIFO;单 worker 串行化 wazero 调用 + 隔离 plugin panic。
+	// decision 优先排空防止低频 decision 事件被高频 stage 事件饥饿。
+	// cross-stream 顺序不保证(也无消费者需要——stage 与 decision 路由到不同
+	// export)。
+	stageCh     chan openagent.StageEvent
+	decisionCh  chan openagent.DecisionEvent
+	observeStop chan struct{} // closed by Close to stop the observer worker
+	observeDone chan struct{} // closed by the observer worker on exit
+	closed      bool
 }
 
 // NewManager creates a Manager for the given plugin directory.
@@ -270,20 +274,33 @@ func (m *Manager) Observer() openagent.RunObserver {
 	if len(m.observers) == 0 {
 		return nil
 	}
+	if m.closed {
+		return nil
+	}
 	if m.stageCh == nil {
 		m.stageCh = make(chan openagent.StageEvent, 64)
 		m.decisionCh = make(chan openagent.DecisionEvent, 64)
-		go m.observeLoop()
+		m.observeStop = make(chan struct{})
+		m.observeDone = make(chan struct{})
+		stop, done := m.observeStop, m.observeDone
+		go func() {
+			defer close(done)
+			m.observeLoop(stop)
+		}()
 	}
 	return &observerRouter{mgr: m}
 }
 
-// Close releases the wazero runtime, unregisters all scheduled jobs, and
-// detaches the observer queue (no new events accepted; the worker drains
-// and exits with the process).
+// Close releases the wazero runtime, unregisters all scheduled jobs,
+// detaches the observer queue, and waits for the observer worker to exit
+// before closing the runtime. Safe to call more than once.
 func (m *Manager) Close() error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	if m.closed {
+		m.mu.Unlock()
+		return nil
+	}
+	m.closed = true
 	if m.scheduler != nil {
 		for _, ids := range m.scheduled {
 			for _, id := range ids {
@@ -294,6 +311,16 @@ func (m *Manager) Close() error {
 	}
 	m.stageCh = nil
 	m.decisionCh = nil
+	stop, done := m.observeStop, m.observeDone
+	m.observeStop, m.observeDone = nil, nil
+	m.mu.Unlock()
+
+	if stop != nil {
+		close(stop)
+	}
+	if done != nil {
+		<-done
+	}
 	if m.ldr.runtime == nil {
 		return nil
 	}
@@ -366,17 +393,23 @@ func (m *Manager) dispatchDecision(event openagent.DecisionEvent) {
 // and isolates a panicking plugin from corrupting another event's dispatch.
 // decisionCh is drained with priority each iteration so low-frequency decision
 // events are never starved by a flood of stage events; per-stream FIFO still
-// holds within each channel. The loop ends when both channels are detached
-// (Close nils them) and drained — the range-style exit below handles that.
-func (m *Manager) observeLoop() {
+// holds within each channel. The loop exits when Close closes stop.
+func (m *Manager) observeLoop(stop <-chan struct{}) {
+	m.mu.Lock()
+	stageCh, decisionCh := m.stageCh, m.decisionCh
+	m.mu.Unlock()
 	for {
 		// Priority drain: process any pending decision first so a burst of
 		// stage events cannot indefinitely defer a decision.
 		select {
-		case d, ok := <-m.decisionCh:
-			if !ok {
-				return
-			}
+		case <-stop:
+			return
+		default:
+		}
+		select {
+		case <-stop:
+			return
+		case d := <-decisionCh:
 			m.runDecisionObservers(d)
 			if m.onDecisionProcessed != nil {
 				m.onDecisionProcessed(d)
@@ -386,18 +419,14 @@ func (m *Manager) observeLoop() {
 		}
 		// No decision pending — block for the next event on either stream.
 		select {
-		case d, ok := <-m.decisionCh:
-			if !ok {
-				return
-			}
+		case <-stop:
+			return
+		case d := <-decisionCh:
 			m.runDecisionObservers(d)
 			if m.onDecisionProcessed != nil {
 				m.onDecisionProcessed(d)
 			}
-		case s, ok := <-m.stageCh:
-			if !ok {
-				return
-			}
+		case s := <-stageCh:
 			m.runObservers(s)
 			if m.onStageProcessed != nil {
 				m.onStageProcessed(s)

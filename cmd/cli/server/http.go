@@ -88,7 +88,14 @@ func RunREST(ctx context.Context, cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("telemetry init: %w", err)
 	}
-	defer telemetryShutdown()
+	var watcher *settingsWatcher
+	defer func() {
+		if watcher != nil {
+			watcher.shutdownTelemetry()
+		} else {
+			telemetryShutdown()
+		}
+	}()
 
 	deps := buildRuntimeDeps(caps, cfg.Sensitive, holder)
 	deps.Tools = tools
@@ -132,7 +139,9 @@ func RunREST(ctx context.Context, cfg *config.Config) error {
 	// Sync mode needs no model (the server VLM is the only extractor);
 	// distill mode still requires one (buildExtractor enforces).
 	if caps.OnMemory() && deps.MemoryProvider != nil {
-		deps.Extractor = buildExtractor(cfg, ovClient, deps.MemoryProvider, func() openagent.Model { return m })
+		extractor := buildExtractor(cfg, ovClient, deps.MemoryProvider, func() openagent.Model { return m })
+		deps.Extractor = extractor
+		defer extractor.Close()
 	}
 	handler := rest.NewHandler(agentCfg, deps).
 		WithSessionStore(store).
@@ -261,13 +270,14 @@ func RunREST(ctx context.Context, cfg *config.Config) error {
 	// no AgentServer (srv=nil) so model registry updates are skipped.
 	// Settings changes apply via explicit reload (/settings reload or
 	// SIGHUP) — see acp.go for rationale.
-	activeWatcher.Store(&settingsWatcher{
+	watcher = &settingsWatcher{
 		cfgPath:  config.Path(),
 		prev:     cfg,
 		holder:   holder,
 		shutdown: telemetryShutdown,
 		srv:      nil,
-	})
+	}
+	activeWatcher.Store(watcher)
 	// Set the shared reload function for the settings tool's reload action.
 	// REST has no AgentServer so slash commands are unavailable, but the
 	// settings tool (if wired via capabilities) still uses this.

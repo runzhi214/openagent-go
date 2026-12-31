@@ -175,6 +175,9 @@ func TestReload_PreExistingViolationDoesNotBlockUnrelatedChange(t *testing.T) {
 	}
 
 	sw.reload(ctx)
+	if sw.shutdown != nil {
+		t.Cleanup(sw.shutdown)
+	}
 
 	// The reload MUST have applied: sw.prev should now have the new endpoint.
 	if sw.prev.Telemetry.Endpoint != "localhost:4319" {

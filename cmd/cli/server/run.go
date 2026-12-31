@@ -97,7 +97,9 @@ func RunCLI(ctx context.Context, cfg *config.Config, message string) error {
 		// One shared background extractor: knowledge from this run is
 		// stored and recalled by later runs (and by the servers sharing
 		// this db).
-		deps.Extractor = ctxpkg.NewAsyncExtractor(ctxpkg.NewLLMExtractor(func() openagent.Model { return m }, knowledge))
+		extractor := ctxpkg.NewAsyncExtractor(ctxpkg.NewLLMExtractor(func() openagent.Model { return m }, knowledge))
+		deps.Extractor = extractor
+		defer extractor.Close()
 	}
 	if caps.OnMemory() && caps.OnSummarizer() && m != nil {
 		sumz := summarizer.New(m).WithMaxTokens(agentCfg.MaxCompressedTokens)

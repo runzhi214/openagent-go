@@ -123,14 +123,20 @@ func TestElicitationWireRoundtrip(t *testing.T) {
 	stdoutR, stdoutW := io.Pipe()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	go func() { _ = srv.RunTransport(ctx, stdoutW, stdinR) }()
+	runDone := make(chan struct{})
+	go func() {
+		defer close(runDone)
+		_ = srv.RunTransport(ctx, stdoutW, stdinR)
+	}()
 
 	go func() {
 		testWriteString(stdinW, `{"jsonrpc":"2.0","id":"1","method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"go"}]}}`+"\n")
 	}()
 	t.Cleanup(func() {
-		testCloseWriter(stdinW)
-		testCloseWriter(stdoutW)
+		cancel()
+		_ = stdinW.Close()
+		_ = stdoutW.Close()
+		<-runDone
 	})
 
 	sc := bufio.NewScanner(stdoutR)
@@ -195,7 +201,11 @@ func TestElicitationCancelNotifies(t *testing.T) {
 	stdoutR, stdoutW := io.Pipe()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	go func() { _ = srv.RunTransport(ctx, stdoutW, stdinR) }()
+	runDone := make(chan struct{})
+	go func() {
+		defer close(runDone)
+		_ = srv.RunTransport(ctx, stdoutW, stdinR)
+	}()
 
 	// Drive: read frames until elicitation/create shows, then cancel the
 	// prompt via the real protocol path ($/cancel_request with the prompt's
@@ -205,8 +215,10 @@ func TestElicitationCancelNotifies(t *testing.T) {
 		testWriteString(stdinW, `{"jsonrpc":"2.0","id":"1","method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"go"}]}}`+"\n")
 	}()
 	t.Cleanup(func() {
-		testCloseWriter(stdinW)
-		testCloseWriter(stdoutW)
+		cancel()
+		_ = stdinW.Close()
+		_ = stdoutW.Close()
+		<-runDone
 	})
 	sc := bufio.NewScanner(stdoutR)
 	gotCh := make(chan struct{})
@@ -273,6 +285,7 @@ func TestUnknownAgentClientMethodRejected(t *testing.T) {
 	sess.SetClientRequestHandler(stub)
 
 	go func() {
+		defer agentOutW.Close()
 		testWriteString(agentOutW, `{"jsonrpc":"2.0","id":"5","method":"bogus/method","params":{}}`+"\n")
 	}()
 

@@ -302,14 +302,15 @@ func BuildACPServer(ctx context.Context, cfg *config.Config) (*openacpsdk.Server
 	// TODO: optional fsnotify auto-reload with a non-broadcast notification
 	// mechanism (e.g. DynamicContext injection on next user turn) instead
 	// of broadcasting idle turns to all sessions.
-	activeWatcher.Store(&settingsWatcher{
+	watcher := &settingsWatcher{
 		cfgPath:      config.Path(),
 		prev:         cfg,
 		holder:       holder,
 		shutdown:     telemetryShutdown,
 		srv:          srv,
 		settingsKeys: parseSettingsFileKeys(config.Path()),
-	})
+	}
+	activeWatcher.Store(watcher)
 	// Inject settings callbacks so /settings slash commands and the settings
 	// tool can operate on settings.json without acp importing cmd/cli/config.
 	reloadFn := func(ctx context.Context) acp.ReloadResult {
@@ -373,11 +374,14 @@ func BuildACPServer(ctx context.Context, cfg *config.Config) (*openacpsdk.Server
 	// session) and shutdown telemetry (TracerProvider flush). This runs
 	// when the caller defers cleanup() — after server.Run exits.
 	teardown := func() {
+		if extractor != nil {
+			extractor.Close()
+		}
 		if providerCleanup != nil {
 			providerCleanup()
 		}
 		cleanup()
-		telemetryShutdown()
+		watcher.shutdownTelemetry()
 	}
 	return server, teardown, nil
 }

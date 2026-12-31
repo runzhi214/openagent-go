@@ -18,7 +18,17 @@ func TestListMessagesWireRoundtrip(t *testing.T) {
 	stdoutR, stdoutW := io.Pipe()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	go func() { _ = srv.RunTransport(ctx, stdoutW, stdinR) }()
+	runDone := make(chan struct{})
+	go func() {
+		defer close(runDone)
+		_ = srv.RunTransport(ctx, stdoutW, stdinR)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		_ = stdinW.Close()
+		_ = stdoutW.Close()
+		<-runDone
+	})
 
 	go func() {
 		defer stdinW.Close()

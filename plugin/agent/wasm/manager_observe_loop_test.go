@@ -8,6 +8,26 @@ import (
 	openagent "github.com/yusheng-g/openagent-go"
 )
 
+// startObserveLoop launches the observer worker and registers cleanup that
+// stops it and waits for exit, so goleak sees no lingering worker.
+func startObserveLoop(t *testing.T, mgr *Manager) {
+	t.Helper()
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	mgr.mu.Lock()
+	mgr.observeStop = stop
+	mgr.observeDone = done
+	mgr.mu.Unlock()
+	go func() {
+		defer close(done)
+		mgr.observeLoop(stop)
+	}()
+	t.Cleanup(func() {
+		close(stop)
+		<-done
+	})
+}
+
 // TestObserveLoop_DecisionPriorityOverStageFlood is the #6 regression test for
 // the dual-channel priority select.
 //
@@ -49,12 +69,6 @@ func TestObserveLoop_DecisionPriorityOverStageFlood(t *testing.T) {
 		// the loop by detaching both channels (mirrors Close). Without this the
 		// worker blocks forever on the next blocking select after the queue
 		// drains.
-		mu.Lock()
-		if len(order) >= 5 { // 1 decision + 4 stages is conclusive
-			mgr.stageCh = nil
-			mgr.decisionCh = nil
-		}
-		mu.Unlock()
 	}
 
 	// Pre-fill stageCh with a flood BEFORE the worker starts, then enqueue the
@@ -71,13 +85,9 @@ func TestObserveLoop_DecisionPriorityOverStageFlood(t *testing.T) {
 		TurnID:  0,
 	}
 
-	go mgr.observeLoop()
+	startObserveLoop(t, mgr)
 
-	// Wait for at least one decision + one stage to be recorded. The loop
-	// self-terminates once order >= 5 (seam nils the channels → blocking select
-	// reads nil channel blocks forever → no busy-loop; the goroutine leaks
-	// harmlessly for the test's lifetime, same as a real Manager worker that
-	// outlives Close via process exit).
+	// Wait for at least one decision + one stage to be recorded.
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		mu.Lock()
@@ -115,10 +125,6 @@ func TestObserveLoop_PerStreamFIFO(t *testing.T) {
 	mgr.onStageProcessed = func(ev openagent.StageEvent) {
 		mu.Lock()
 		got = append(got, ev.Detail["seq"].(string))
-		if len(got) == n {
-			mgr.stageCh = nil
-			mgr.decisionCh = nil
-		}
 		mu.Unlock()
 	}
 
@@ -130,7 +136,7 @@ func TestObserveLoop_PerStreamFIFO(t *testing.T) {
 		}
 	}
 
-	go mgr.observeLoop()
+	startObserveLoop(t, mgr)
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {
@@ -173,14 +179,12 @@ func TestObserveLoop_EmptyManagerNoPanic(t *testing.T) {
 	}
 	done := make(chan struct{})
 	mgr.onDecisionProcessed = func(openagent.DecisionEvent) {
-		mgr.stageCh = nil
-		mgr.decisionCh = nil
 		close(done)
 	}
 
 	mgr.decisionCh <- openagent.DecisionEvent{Layer: "x", Outcome: "y"}
 
-	go mgr.observeLoop()
+	startObserveLoop(t, mgr)
 
 	select {
 	case <-done:

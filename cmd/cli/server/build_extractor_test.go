@@ -131,6 +131,7 @@ func TestBuildExtractor_SyncMode(t *testing.T) {
 	if e == nil {
 		t.Fatal("sync mode must build an extractor without a model")
 	}
+	defer e.Close()
 	e.Extract(context.Background(), ctxpkg.ContextScope{UserID: "u1", SessionID: "c1"}, nil,
 		[]openagent.Message{{Role: openagent.RoleUser, Content: "hello"}})
 	mock.waitBatches(t, 1)
@@ -188,6 +189,7 @@ func TestBuildExtractor_Selection(t *testing.T) {
 			if e == nil {
 				t.Fatal("buildExtractor = nil, want non-nil")
 			}
+			defer e.Close()
 			e.Extract(context.Background(), ctxpkg.ContextScope{UserID: "u1", SessionID: "c1"}, nil, delta)
 			if tc.wantHTTP {
 				mock.waitBatches(t, 1)

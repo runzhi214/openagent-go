@@ -32,20 +32,29 @@ func startForkServer(t *testing.T, handler AgentHandler) (*io.PipeWriter, chan s
 	stdinR, stdinW := io.Pipe()
 	stdoutR, stdoutW := io.Pipe()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	t.Cleanup(func() {
-		cancel()
-		testCloseWriter(stdinW)
-	})
-	go func() { _ = srv.RunTransport(ctx, stdoutW, stdinR) }()
+	runDone := make(chan struct{})
+	go func() {
+		defer close(runDone)
+		_ = srv.RunTransport(ctx, stdoutW, stdinR)
+	}()
 
 	lines := make(chan string, 64)
+	scanDone := make(chan struct{})
 	go func() {
+		defer close(scanDone)
 		defer stdoutR.Close()
 		sc := bufio.NewScanner(stdoutR)
 		for sc.Scan() {
 			lines <- sc.Text()
 		}
 	}()
+	t.Cleanup(func() {
+		cancel()
+		_ = stdinW.Close()
+		<-runDone
+		_ = stdoutW.Close()
+		<-scanDone
+	})
 	return stdinW, lines
 }
 

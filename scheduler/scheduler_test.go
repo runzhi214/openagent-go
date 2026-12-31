@@ -64,13 +64,23 @@ func TestNoReentrancy(t *testing.T) {
 	s := New()
 	var fired atomic.Int32
 	started := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan struct{})
 	if err := s.Register("blocked", "* * * * *", func(ctx context.Context, at time.Time) {
 		fired.Add(1)
 		close(started)
-		<-ctx.Done() // block until the JobTimeout cancels the context
+		select {
+		case <-ctx.Done(): // JobTimeout
+		case <-release: // test cleanup releases the goroutine early
+		}
+		close(done)
 	}); err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		close(release)
+		<-done
+	}()
 	first := s.Jobs()[0].NextRun
 	s.tick(first.Add(time.Second)) // start the blocked fire goroutine
 	<-started                      // it is now running (blocked on ctx.Done)
@@ -86,8 +96,8 @@ func TestNoReentrancy(t *testing.T) {
 	if next := s.Jobs()[0].NextRun; !next.After(first.Add(time.Minute)) {
 		t.Fatalf("NextRun did not advance past the skip: %v", next)
 	}
-	// The fire goroutine finishes itself once JobTimeout elapses; nothing
-	// to assert here beyond the scheduler staying consistent.
+	// The deferred release unblocks the fire goroutine after the assertions
+	// above so the test leaves no goroutine behind.
 }
 
 func TestUnregisterStopsFires(t *testing.T) {

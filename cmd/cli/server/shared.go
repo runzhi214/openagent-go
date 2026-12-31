@@ -1092,6 +1092,21 @@ func (sw *settingsWatcher) reloadLocked(ctx context.Context) acp.ReloadResult {
 	return result
 }
 
+// shutdownTelemetry runs the latest telemetry shutdown func; settings hot
+// reload can replace sw.shutdown after reconfigureTelemetry, so shutdown must
+// read the current one rather than the startup closure.
+func (sw *settingsWatcher) shutdownTelemetry() {
+	if sw == nil {
+		return
+	}
+	sw.mu.Lock()
+	fn := sw.shutdown
+	sw.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
 // reconfigureTelemetry shuts down the old TracerProvider and creates a new
 // one with the updated endpoint/protocol. The TracerHolder is updated so
 // all hooks and observers pick up the new tracer.
